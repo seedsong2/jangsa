@@ -462,6 +462,45 @@ input[type="range"] { width: 100%; accent-color: var(--kim); }
   #app[data-view="setup"] .su-loan input[type="range"] { min-height: 32px; }
 }
 
+/* ───────── 2차: 상가 아코디언·정렬·선택지 가로 칸 ───────── */
+.su-loc-d { display: none; }
+.su-after { display: flex; flex-wrap: wrap; gap: 8px; }
+.su-sort { display: flex; gap: 4px; margin-bottom: 8px; }
+.su-sortb { padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink2); font-size: .84rem; font-weight: 600; cursor: pointer; }
+.su-sortb.on { background: var(--kim); border-color: var(--kim); color: var(--kim-ink); }
+.t-s, .pm, .opt-note { display: none; }
+.su-bep { margin-top: 6px; border-top: 1px dashed var(--ink3); padding-top: 8px; font-weight: 700; }
+@media (max-width: 720px) {
+  #app[data-view="setup"] .su-detail-pc { display: none; }
+  #app[data-view="setup"] .su-sortb { min-height: 40px; flex: 1 1 0; }
+  #app[data-view="setup"] .su-loc tr.su-loc-d { display: block; min-height: 0; padding: 0; background: var(--surface2); }
+  #app[data-view="setup"] .su-loc tr.su-loc-d td { display: block; grid-column: auto; grid-row: auto; font-weight: 400; font-size: inherit; color: inherit; white-space: normal; padding: 8px 4px; background: transparent; }
+  #app[data-view="setup"] .su-loc-d .su-detail { border: 0; background: transparent; padding: 4px 0; }
+  #app[data-view="setup"] .su-after .btn { flex: 1 1 100%; min-height: 44px; }
+  #app[data-view="setup"] .su-detail > .btn.block { min-height: 44px; }
+
+  /* 이동줄 가운데: 두 칸 */
+  #app[data-view="setup"] .su-dock { grid-template-columns: auto minmax(0, 1fr) auto; }
+  #app[data-view="setup"] .su-dock .btn { padding-left: 12px; padding-right: 12px; }
+  #app[data-view="setup"] .su-dock-plan { flex-direction: row; gap: 0; padding: 2px 0; }
+  #app[data-view="setup"] .su-dock-cell { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 0 4px; }
+  #app[data-view="setup"] .su-dock-cell + .su-dock-cell { border-left: 1px solid var(--line); }
+  #app[data-view="setup"] .su-dock-lb { white-space: nowrap; }
+  #app[data-view="setup"] .su-dock-amt { font-size: .85rem; white-space: nowrap; }
+  #app[data-view="setup"] .su-dock-amt.warn { color: var(--warn); }
+
+  /* 선택지: 가로 2~3칸 */
+  #app[data-view="setup"] .opts-m { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  #app[data-view="setup"] .opts-m[data-n="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #app[data-view="setup"] .opts-m .opt { min-height: 56px; padding: 8px 4px; align-items: center; justify-content: center; text-align: center; gap: 2px; }
+  #app[data-view="setup"] .opts-m .t { font-size: .9rem; line-height: 1.25; }
+  #app[data-view="setup"] .opts-m .t-full, #app[data-view="setup"] .opts-m .d, #app[data-view="setup"] .opts-m .p { display: none; }
+  #app[data-view="setup"] .opts-m[data-n="3"] .t-s { display: inline; }
+  #app[data-view="setup"] .opts-m[data-n="3"] .pm { display: block; font-family: var(--font-num); font-size: .72rem; color: var(--ink2); white-space: nowrap; }
+  #app[data-view="setup"] .opts-m[data-n="2"] .t-full { display: inline; }
+  #app[data-view="setup"] .opt-note { display: block; margin-top: -4px; }
+}
+
 /* 장사의 신 — 영업 화면 (ui-run.js). 색은 모두 base.css 토큰. */
 
 /* ── 상단 상태줄 (포스기 느낌) ── */
@@ -5282,7 +5321,7 @@ const rate1 = r => (r * 100).toFixed(1) + '%';
 
 /* ───────── 공통 조각 ───────── */
 function receipt(G) {
-  const c = E.setupCost(G);
+  const c = E.setupCost(G), est = G.loc ? E.estimate(G) : null;
   const rows = c.items.map(it => `<div class="r"><span>${esc(it.label)}${it.note ? `<span class="note">${esc(it.note)}</span>` : ''}</span>${num(won(it.amount))}</div>`).join('');
   let warn = '';
   if (!G.loc) warn = '';
@@ -5301,6 +5340,7 @@ function receipt(G) {
     <hr>
     <div class="r"><span>월 대출 상환액</span>${num(won(c.loanPay))}</div>
     ${warn ? `<div class="su-gap">${warn}</div>` : ''}
+    ${est ? `<div class="r su-bep"><span>본전까지 하루</span>${num(UI.int(est.bepCust) + '명')}</div>` : ''}
   </div>`;
 }
 
@@ -5313,12 +5353,29 @@ function stepper(G) {
 
 /* 모바일 아래 고정 이동줄(PC 에서는 CSS 로 숨김) */
 function dock(G) {
-  const st = UI.state, c = E.setupCost(G), open = !!st.suPlan;
+  const st = UI.state, c = E.setupCost(G), open = !!st.suPlan, est = G.loc ? E.estimate(G) : null;
+  // 남는 돈이 석 달치 지출(고정비+상환+생활비)보다 적으면 경고색, 0 미만이면 위험색
+  const cls = c.cashAfter < 0 ? 'neg' : est && c.cashAfter < (est.fixed + est.loanPay + est.living) * 3 ? 'warn' : '';
   return `<div class="su-dock" role="group" aria-label="단계 이동">
     <button class="btn su-dock-prev" data-act="suPrev" ${st.step === 0 ? 'disabled' : ''}>이전</button>
-    <button class="su-dock-plan ${open ? 'on' : ''}" id="su-dock-plan" data-act="suPlan" aria-expanded="${open}" aria-controls="su-side"><span class="su-dock-lb">남는 운영자금</span><b class="num su-dock-amt ${c.cashAfter < 0 ? 'neg' : ''}">${won(c.cashAfter)}</b></button>
+    <button class="su-dock-plan ${open ? 'on' : ''}" id="su-dock-plan" data-act="suPlan" aria-expanded="${open}" aria-controls="su-side"><span class="su-dock-cell"><span class="su-dock-lb">남는 운영자금</span><b class="num su-dock-amt ${cls}">${won(c.cashAfter)}</b></span><span class="su-dock-cell"><span class="su-dock-lb">본전 하루</span><b class="num su-dock-amt">${est ? UI.int(est.bepCust) + '명' : '-'}</b></span></button>
     ${st.step < LAST ? `<button class="btn dark su-dock-next" id="su-dock-next" data-act="suNext">다음</button>` : `<button class="btn primary su-dock-next" id="su-dock-open" data-act="suOpen">개업하기</button>`}
   </div>`;
+}
+
+/* 선택지 묶음. PC 는 기존 카드 그대로, 모바일은 가로 2~3칸(짧은 이름 + 한 줄 값) + 선택된 칸의 설명 */
+const SHORT = {
+  interior: { basic: '최소', std: '표준', premium: '고급' },
+  equip: { used: '중고', std: '표준', premium: '고급' },
+  grade: { low: '저가', std: '표준', premium: '프리미엄' },
+  hours: { late: '10~21시', std: '7~21시', long: '7~24시' }
+};
+const diffTxt = (v, sel) => v === sel ? won(v) : (v > sel ? '+' : '−') + won(Math.abs(v - sel));
+function optGrid(items, selKey, act) {
+  const btns = items.map(o => `<button class="opt ${selKey === o.k ? 'sel' : ''}" data-act="${act}" data-arg="${o.k}" aria-pressed="${selKey === o.k}">
+      <span class="t"><span class="t-full">${esc(o.name)}</span><span class="t-s">${esc(o.short || o.name)}</span></span><span class="d">${esc(o.desc)}</span>${o.p ? `<span class="p">${o.p}</span>` : ''}${o.m ? `<span class="pm">${esc(o.m)}</span>` : ''}</button>`).join('');
+  const cur = items.find(o => o.k === selKey);
+  return `<div class="opts opts-m" data-n="${items.length}">${btns}</div>${cur ? `<div class="opt-note small muted">${esc(cur.desc)}</div>` : ''}`;
 }
 
 function head(title, lead) {
@@ -5445,10 +5502,12 @@ function mapSvg(G, sel) {
   </svg>`;
 }
 
-function locDetail(G, L) {
+/* inRow: 모바일 목록 줄 아래에 펼치는 사본(id 중복을 피하려고 id 를 뺀다) */
+function locDetail(G, L, inRow) {
   const mx = maxSegPop(), chosen = G.loc && G.loc.id === L.id;
   const bars = SEGS.map(s => `<div class="su-seg"><span class="dot ${s}"></span><span class="su-seg-n">${esc(E.SEG_KO[s])}</span><span class="bar"><i style="width:${(L.pop[s] / mx * 100).toFixed(1)}%;background:var(--seg-${s})"></i></span><span class="num tiny">${UI.int(L.pop[s])}</span></div>`).join('');
-  return `<div class="card su-detail" id="su-detail">
+  const idA = (id) => inRow ? '' : ` id="${id}"`;
+  return `<div class="card su-detail"${idA('su-detail')}>
     <div class="spread"><h3>${L.no}번 ${esc(L.name)}</h3>${chosen ? '<span class="tag good">계약함</span>' : ''}</div>
     <p class="sub">${esc(L.desc)}</p>
     <div class="su-kv">
@@ -5468,15 +5527,24 @@ function locDetail(G, L) {
       <div class="wide"><span class="k">현재 경쟁 가게</span><span>${esc(compText(L))}</span></div>
     </div>
     ${chosen
-      ? `<button class="btn block" disabled>계약함</button>`
-      : `<button class="btn primary block" data-act="suChoose" data-arg="${L.id}" id="su-choose">이 상가로 계약</button>`}
-    
+      ? `<div class="su-after"><button class="btn primary"${idA('su-quick')} data-act="suQuick">기본 설정으로 최종 확인</button><button class="btn"${idA('su-manual')} data-act="suManual">하나씩 정하기</button></div>`
+      : `<button class="btn primary block" data-act="suChoose" data-arg="${L.id}"${idA('su-choose')}>이 상가로 계약</button>`}
   </div>`;
 }
 
+const SORTS = [['rent', '월세순'], ['prem', '권리금순'], ['pop', '손님순']];
+function sortedLocs() {
+  const k = UI.state.suSort, a = E.LOCS.slice();
+  if (k === 'rent') a.sort((x, y) => (x.rent + x.mgmt) - (y.rent + y.mgmt) || x.no - y.no);
+  else if (k === 'prem') a.sort((x, y) => x.premium - y.premium || x.no - y.no);
+  else if (k === 'pop') a.sort((x, y) => totalPop(y) - totalPop(x) || x.no - y.no);
+  return a;
+}
+
 function locTable(G, sel) {
-  const rows = E.LOCS.map(L => {
+  const rows = sortedLocs().map(L => {
     const ms = mainSeg(L), chosen = G.loc && G.loc.id === L.id;
+    const open = sel === L.id ? `<tr class="su-loc-d"><td colspan="6">${locDetail(G, L, true)}</td></tr>` : '';   // 모바일 아코디언(PC 는 CSS 로 숨김)
     return `<tr class="${sel === L.id ? 'me' : ''}" data-act="suPreview" data-arg="${L.id}" style="cursor:pointer">
       <td class="num">${L.no}</td>
       <td><button class="btn ghost sm" data-act="suPreview" data-arg="${L.id}" id="su-row-${L.id}">${esc(L.name)}</button>${chosen ? ' <span class="tag good">계약</span>' : ''}</td>
@@ -5484,9 +5552,10 @@ function locTable(G, sel) {
       <td class="r num su-c-rent">${won(L.rent + L.mgmt)}</td>
       <td class="r num su-c-prem">${L.premium ? won(L.premium) : '없음'}</td>
       <td><span class="row su-ms" style="gap:5px;flex-wrap:nowrap"><span class="dot ${ms}"></span><span class="su-ms-n">${esc(E.SEG_KO[ms])}</span></span></td>
-    </tr>`;
+    </tr>${open}`;
   }).join('');
-  return `<div class="card"><h3>상가 12곳 한눈에 비교</h3><div class="tbl-wrap"><table class="tbl su-loc">
+  const sortBtns = `<div class="su-sort" role="group" aria-label="정렬">` + SORTS.map(s => `<button class="su-sortb ${UI.state.suSort === s[0] ? 'on' : ''}" data-act="suSort" data-arg="${s[0]}" aria-pressed="${UI.state.suSort === s[0]}">${s[1]}</button>`).join('') + `</div>`;
+  return `<div class="card"><h3>상가 12곳 한눈에 비교</h3>${sortBtns}<div class="tbl-wrap"><table class="tbl su-loc">
     <thead><tr><th>번호</th><th>이름</th><th class="r">평수</th><th class="r">월세</th><th class="r">권리금</th><th>주 고객</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 
@@ -5497,7 +5566,7 @@ function stepLoc(G) {
     ${head('입지 고르기')}
     <div class="card su-mapcard">${mapSvg(G, sel)}
       <div class="su-maplegend tiny muted"><span><i class="lg n"></i>상가</span><span><i class="lg p"></i>미리보기</span><span><i class="lg c"></i>계약함</span></div></div>
-    ${L ? locDetail(G, L) : `<div class="card flat"><p class="sub">지도나 표에서 상가를 고르세요.</p></div>`}
+    ${L ? `<div class="su-detail-pc">${locDetail(G, L)}</div>` : `<div class="card flat"><p class="sub">지도나 표에서 상가를 고르세요.</p></div>`}
     ${locTable(G, sel)}
   </div>`;
 }
@@ -5520,21 +5589,20 @@ function floorPlan(G) {
 }
 function stepShop(G) {
   const L = G.loc ? E.LOC_BY[G.loc.id] : null, max = E.maxTables(G);
-  const inter = Object.keys(E.INTERIOR).map(k => {
+  const iv = k => E.INTERIOR[k].perPy * (L ? L.size : 1), ev = k => E.EQUIP[k].cost;
+  const inter = optGrid(Object.keys(E.INTERIOR).map(k => {
     const o = E.INTERIOR[k];
-    return `<button class="opt ${G.interior === k ? 'sel' : ''}" data-act="suInterior" data-arg="${k}" aria-pressed="${G.interior === k}">
-      <span class="t">${esc(o.name)}</span><span class="d">${esc(o.desc)}</span>
-      <span class="p">${L ? `${won(o.perPy * L.size)} <span class="tiny muted">평당 ${won(o.perPy)} × ${L.size}평</span>` : `평당 ${won(o.perPy)}`}</span></button>`;
-  }).join('');
-  const equip = Object.keys(E.EQUIP).map(k => {
+    return { k, name: o.name, short: SHORT.interior[k], desc: o.desc, m: diffTxt(iv(k), iv(G.interior)),
+      p: L ? `${won(o.perPy * L.size)} <span class="tiny muted">평당 ${won(o.perPy)} × ${L.size}평</span>` : `평당 ${won(o.perPy)}` };
+  }), G.interior, 'suInterior');
+  const equip = optGrid(Object.keys(E.EQUIP).map(k => {
     const o = E.EQUIP[k];
-    return `<button class="opt ${G.equip === k ? 'sel' : ''}" data-act="suEquip" data-arg="${k}" aria-pressed="${G.equip === k}">
-      <span class="t">${esc(o.name)}</span><span class="d">${esc(o.desc)}</span><span class="p">${won(o.cost)}</span></button>`;
-  }).join('');
+    return { k, name: o.name, short: SHORT.equip[k], desc: o.desc, p: won(o.cost), m: diffTxt(ev(k), ev(G.equip)) };
+  }), G.equip, 'suEquip');
   return `<div class="stack">
     ${head('가게 꾸미기')}
-    <div class="stack tight"><h3>인테리어</h3><div class="opts">${inter}</div></div>
-    <div class="stack tight"><h3>주방설비</h3><div class="opts">${equip}</div></div>
+    <div class="stack tight"><h3>인테리어</h3>${inter}</div>
+    <div class="stack tight"><h3>주방설비</h3>${equip}</div>
     <div class="card">
       <h3>테이블</h3>
       ${L ? `<div class="su-tables">
@@ -5586,11 +5654,10 @@ function menuRow(G, id) {
   </div>`;
 }
 function stepMenu(G) {
-  const grades = Object.keys(E.GRADE).map(k => {
-    const o = E.GRADE[k];
-    return `<button class="opt ${G.grade === k ? 'sel' : ''}" data-act="suGrade" data-arg="${k}" aria-pressed="${G.grade === k}">
-      <span class="t">${esc(o.name)}</span><span class="d">${esc(o.desc)}</span><span class="p">원가 ×${o.cost.toFixed(2)}</span></button>`;
-  }).join('');
+  const grades = optGrid(Object.keys(E.GRADE).map(k => {
+    const o = E.GRADE[k], t = '원가 ×' + o.cost.toFixed(2);
+    return { k, name: o.name, short: SHORT.grade[k], desc: o.desc, p: t, m: t };
+  }), G.grade, 'suGrade');
   const ids = Object.keys(E.MENU);
   const cats = Object.keys(E.CAT_KO).map(cat => `<div class="card"><h3>${esc(E.CAT_KO[cat])}</h3><div class="stack tight">${ids.filter(i => E.MENU[i].cat === cat).map(i => menuRow(G, i)).join('')}</div></div>`).join('');
   const n = Object.keys(G.menu).length, fry = E.needsFryer(G), est = G.loc ? E.estimate(G) : null;
@@ -5603,7 +5670,7 @@ function stepMenu(G) {
   </div></div>`;
   return `<div class="stack">
     ${head('메뉴 정하기')}
-    <div class="stack tight"><h3>재료 등급</h3><div class="opts">${grades}</div></div>
+    <div class="stack tight"><h3>재료 등급</h3>${grades}</div>
     
     <div class="row small muted">좋아하는 손님: ${segLegend()}</div>
     ${cats}
@@ -5625,14 +5692,13 @@ function staffCard(w, hired) {
 }
 function stepStaff(G) {
   const est = G.loc ? E.estimate(G) : null;
-  const role = [['kitchen', '주방에서 김밥을 만다', '홀 직원이 필요합니다.'], ['hall', '홀에서 손님을 받는다', '주방 직원이 필요합니다.']]
-    .map(r => `<button class="opt ${G.ops.ownerRole === r[0] ? 'sel' : ''}" data-act="suRole" data-arg="${r[0]}" aria-pressed="${G.ops.ownerRole === r[0]}"><span class="t">${r[1]}</span><span class="d">${r[2]}</span></button>`).join('');
-  const hours = Object.keys(E.HOURS).map(k => `<button class="opt ${G.ops.hours === k ? 'sel' : ''}" data-act="suHours" data-arg="${k}" aria-pressed="${G.ops.hours === k}"><span class="t">${esc(E.HOURS[k].name)}</span><span class="d">${esc(E.HOURS[k].desc)}</span></button>`).join('');
+  const role = optGrid([{ k: 'kitchen', name: '주방에서 김밥을 만다', desc: '홀 직원이 필요합니다.' }, { k: 'hall', name: '홀에서 손님을 받는다', desc: '주방 직원이 필요합니다.' }], G.ops.ownerRole, 'suRole');
+  const hours = optGrid(Object.keys(E.HOURS).map(k => ({ k, name: E.HOURS[k].name, short: SHORT.hours[k], desc: E.HOURS[k].desc, m: E.HOURS[k].h + '시간' })), G.ops.hours, 'suHours');
   return `<div class="stack">
     ${head('직원과 운영')}
-    <div class="stack tight"><h3>사장님의 역할</h3><div class="opts">${role}</div>
+    <div class="stack tight"><h3>사장님의 역할</h3>${role}
       </div>
-    <div class="stack tight"><h3>영업시간</h3><div class="opts">${hours}</div></div>
+    <div class="stack tight"><h3>영업시간</h3>${hours}</div>
     <div class="card stack tight"><label class="switch"><input type="checkbox" id="su-dayoff" data-change="suDayOff" ${G.ops.dayOff ? 'checked' : ''}> 일요일 휴무</label>
       </div>
     <div class="stack tight"><h3>채용한 직원 <span class="muted small">${G.staff.length}명</span></h3>
@@ -5759,7 +5825,17 @@ UI.inputs.suLoanLive = (v, el) => {
   set('su-loan-total', won(tot)); set('su-loan-totpay', won(pay));
 };
 
-UI.actions.suPreview = id => { if (E.LOC_BY[id]) UI.state.selLoc = id; };
+UI.actions.suPreview = (id, el) => {
+  if (!E.LOC_BY[id]) return;
+  UI.state.selLoc = id;
+  // 지도 핀으로 고른 경우 모바일에서는 그 줄이 보이게 스크롤(다시 그린 뒤)
+  if (UI.hasDOM && el && el.closest && el.closest('.su-pin') && window.matchMedia && window.matchMedia('(max-width: 720px)').matches) {
+    setTimeout(() => { const r = document.getElementById('su-row-' + id); if (r && r.scrollIntoView) r.scrollIntoView({ block: 'start' }); }, 0);
+  }
+};
+UI.actions.suSort = k => { UI.state.suSort = SORTS.some(s => s[0] === k) && UI.state.suSort !== k ? k : ''; };   // 같은 버튼을 다시 누르면 번호순
+UI.actions.suQuick = () => { goStep(LAST); };    // 계약 뒤 기본값 그대로 최종 확인으로
+UI.actions.suManual = () => { goStep(1); };      // 하나씩 정하기: 가게 단계로
 UI.actions.suChoose = id => {
   if (E.chooseLoc(UI.G, id)) { UI.state.selLoc = id; UI.toast(E.LOC_BY[id].name + ' — 계약했습니다.', 'good'); }
 };
