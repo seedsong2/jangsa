@@ -292,6 +292,13 @@ input[type="range"] { width: 100%; accent-color: var(--kim); }
 /* 좁은 화면: 리더보드 이름이 여러 줄로 꺾이지 않게 */
 @media (max-width: 720px) { .mt-tbl th, .mt-tbl td { padding-inline: 6px; } .mt-tbl td:nth-child(2) { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
 
+/* 리더보드 줄을 눌러 결과 보기 */
+.mt-row { cursor: pointer; }
+.mt-nmb { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.mt-row:hover .mt-nmb { text-decoration-color: var(--ink2); }
+.mt-peekbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 0; }
+@media (max-width: 720px) { .mt-nmb { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: bottom; } .mt-actions .btn { flex: 1 1 auto; } }
+
 /* 장사의 신 — 창업 준비 화면 스타일 (지도 전용 토큰 포함) */
 :root {
   --map-ground: #E4EADF; --map-road: #FBFCF9; --map-road-line: #C9D1C3; --map-block: #CFD8CA; --map-block-line: #A9B6A4;
@@ -697,6 +704,23 @@ input[type="range"] { width: 100%; accent-color: var(--kim); }
   .rn-add { gap: 10px; }
 }
 
+/* 개업 후 모바일 2차: 지난달 요약, 선택지 3칸, 상단 줄 */
+.rn-lastm, .rn-o3n { display: none; }
+@media (max-width: 720px) {
+  .rn-st-debt { display: none; }
+  .rn-t2 { justify-content: flex-start; gap: 2px 20px; }
+  .rn-lastm { display: flex; flex-direction: column; gap: 10px; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+  .rn-lm3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .rn-lm3 > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .rn-lm3 i { font-style: normal; font-size: .72rem; color: var(--ink2); }
+  .rn-lm3 b { font-size: .95rem; white-space: nowrap; }
+  .rn-o3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .rn-o3 .opt { min-height: 52px; padding: 8px 4px; align-items: center; justify-content: center; text-align: center; }
+  .rn-o3 .opt .t { font-size: .9rem; line-height: 1.25; }
+  .rn-o3 .opt .d, .rn-o3x { display: none; }
+  .rn-o3n { display: block; margin-top: 8px; }
+}
+
 /* 장사의 신 — 직원 얼굴(증명사진)과 지원서. 사진은 자체 배경을 가진 하나의 그림이라 고정색을 쓴다. */
 :root {
   --pp-bg: #BCD0E2;
@@ -811,6 +835,16 @@ input[type="range"] { width: 100%; accent-color: var(--kim); }
   .gs-grid { grid-template-columns: minmax(0, 1fr); }
   .gs-r dt { width: 6em; }
   .gs-prof-top { gap: 10px; }
+}
+
+/* 결과 공유 모달 */
+.sh-img { display: block; width: 100%; max-width: 360px; margin: 0 auto; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
+.sh-wrap { display: flex; flex-direction: column; gap: 12px; }
+.sh-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.sh-hint { text-align: center; color: var(--ink3); font-size: .8rem; margin: 0; }
+@media (max-width: 720px) {
+  .sh-img { max-width: 100%; }
+  .sh-acts .btn { flex: 1 1 40%; }
 }
 
 </style>
@@ -3335,7 +3369,14 @@ async function pull() {
 function loadQ() { const q = lsGet(QUEUE_KEY); return Array.isArray(q) ? q : []; }
 async function flush() {
   let q = loadQ();
-  while (q.length) { await api('/rest/v1/rpc/submit_score', q[0]); q = loadQ().slice(1); lsSet(QUEUE_KEY, q); }
+  while (q.length) {
+    try { await api('/rest/v1/rpc/submit_score', q[0]); }
+    catch (e) {   // 서버가 아직 결과 요약(p_detail)을 받지 못하는 판이면 빼고 다시 보낸다
+      if (!q[0] || q[0].p_detail == null) throw e;
+      const o = Object.assign({}, q[0]); delete o.p_detail; await api('/rest/v1/rpc/submit_score', o);
+    }
+    q = loadQ().slice(1); lsSet(QUEUE_KEY, q);
+  }
 }
 async function initRemote() {   // 연결됐으면 true
   LB.status = 'loading'; emit();
@@ -3376,15 +3417,33 @@ LB.init = async function () {
   } catch (e) { clearTimeout(timer); LB.status = 'local'; }
 };
 
-/* 한 판이 끝나면 호출. res = Engine 의 G.result */
-LB.submit = async function (res) {
+/* 순위표의 한 줄(id)에 딸린 결과 요약. 없으면 null */
+LB.detail = async function (id) {
+  const row = LB.rows.find(r => r.id === id); if (!row) return null;
+  const mine = row.me && LB.local && LB.local.detail && LB.local.best === row.best ? LB.local.detail : null;
+  if (mine) return mine;
+  try {
+    if (LB.remote) return (await api('/rest/v1/rpc/score_detail', { p_tag: id })) || null;
+    if (LB.db && id !== 'local') {
+      const d = await LB.db.doc('details/' + id).get(), x = d && typeof d.data === 'function' ? d.data() : d;
+      return x && typeof x.j === 'string' ? JSON.parse(x.j) : null;
+    }
+  } catch (e) {}
+  return null;
+};
+
+/* 한 판이 끝나면 호출. res = Engine 의 G.result, detail = 결과 화면을 다시 그릴 요약(없어도 된다) */
+LB.submit = async function (res, detail) {
   if (!res || res._submitted) return;
   res._submitted = true;
+  if (detail) { try { if (JSON.stringify(detail).length > 30000) detail = null; } catch (e) { detail = null; } }
+  detail = detail || null;
   const base = LB.server && (!LB.local || LB.server.plays >= LB.local.plays) ? LB.server : (LB.local || null);
-  const rec = { name: str(res.name, 12) || '무명 사장', best: res.score, months: res.month, type: res.type, loc: res.loc, plays: 1, wins: res.score > 0 ? 1 : 0, at: Date.now() };
+  const rec = { name: str(res.name, 12) || '무명 사장', best: res.score, months: res.month, type: res.type, loc: res.loc, plays: 1, wins: res.score > 0 ? 1 : 0, at: Date.now(), detail };
+  let isBest = true;
   if (base) {
     rec.plays = (base.plays || 0) + 1; rec.wins = (base.wins || 0) + (res.score > 0 ? 1 : 0);
-    if (base.best >= res.score) { rec.best = base.best; rec.months = base.months; rec.type = base.type; rec.loc = base.loc; rec.at = base.at || rec.at; }
+    if (base.best >= res.score) { isBest = false; rec.detail = LB.local && LB.local.best === base.best ? LB.local.detail || null : null; rec.best = base.best; rec.months = base.months; rec.type = base.type; rec.loc = base.loc; rec.at = base.at || rec.at; }
   }
   LB.local = rec; saveLocal();
   rebuild(LB.status === 'shared' ? LB.rows.filter(r => !r.me) : null);
@@ -3392,14 +3451,16 @@ LB.submit = async function (res) {
   emit();
   if (LB.remote) {   // 횟수와 최고 기록은 서버가 계산한다. 여기서는 이번 판만 보낸다
     const p = me(), q = loadQ();
-    q.push({ p_id: p.id, p_tag: p.tag, p_name: rec.name, p_score: Math.round(num(res.score, -1e11, 1e11)), p_months: Math.round(num(res.month, 0, 60)), p_type: str(res.type, 12), p_loc: str(res.loc, 20) });
+    q.push({ p_id: p.id, p_tag: p.tag, p_name: rec.name, p_score: Math.round(num(res.score, -1e11, 1e11)), p_months: Math.round(num(res.month, 0, 60)), p_type: str(res.type, 12), p_loc: str(res.loc, 20), p_detail: detail });
     lsSet(QUEUE_KEY, q.slice(-20));
     try { await flush(); await pull(); } catch (e) { if (LB.status !== 'shared') LB.status = 'offline'; emit(); }
     return;
   }
   if (LB.db && LB.uid && !LB.readOnly) {
-    try { await LB.db.doc('scores/' + LB.uid).set(rec); LB.server = clean(LB.uid, rec, true); }
-    catch (e) { LB.readOnly = true; emit(); }
+    const pub = Object.assign({}, rec); delete pub.detail;
+    try { await LB.db.doc('scores/' + LB.uid).set(pub); LB.server = clean(LB.uid, rec, true); }
+    catch (e) { LB.readOnly = true; emit(); return; }
+    if (isBest && detail) { try { await LB.db.doc('details/' + LB.uid).set({ j: JSON.stringify(detail), at: rec.at }); } catch (e) {} }
   }
 };
 
@@ -4958,6 +5019,7 @@ function tierOf(score) {
   return '모든 것을 잃은 사장님';
 }
 const toneOf = v => (v > 0 ? 'good' : v < 0 ? 'bad' : '');
+UI.tierOf = tierOf; UI.durLabel = dur;
 
 /* ───────── 리더보드 표 (타이틀·결과 공용) ───────── */
 UI.leaderboardHTML = function (opts) {
@@ -4972,8 +5034,8 @@ UI.leaderboardHTML = function (opts) {
   h += `<p class="sub mt-lb-sum">흑자 ${UI.int(S.wins)}/${UI.int(S.plays)}회 (${UI.pct(S.winRate)}) · 사장님 ${UI.int(S.winners)}/${UI.int(S.players)}명 흑자</p>`;
   const row = (r, rank) => {
     const kind = UI.END_KO[r.type];
-    return `<tr class="${r.me ? 'me' : ''}"><td class="num">${rank}</td>` +
-      `<td class="mt-nm">${UI.esc(r.name)}${r.me ? ' <span class="tag accent">나</span>' : ''}</td>` +
+    return `<tr class="mt-row ${r.me ? 'me' : ''}" data-act="mtView" data-arg="${UI.esc(r.id)}"><td class="num">${rank}</td>` +
+      `<td class="mt-nm"><button type="button" class="mt-nmb" data-act="mtView" data-arg="${UI.esc(r.id)}">${UI.esc(r.name)}</button>${r.me ? ' <span class="tag accent">나</span>' : ''}</td>` +
       `<td class="r">${UI.money(r.best, true)}</td>` +
       `<td class="nowrap">${kind ? UI.esc(kind) + ' ' : ''}<span class="muted">${UI.int(r.months)}개월</span></td>` +
       `<td>${UI.esc(r.loc || '-')}</td><td class="r num">${UI.int(r.plays)}회</td></tr>`;
@@ -5170,10 +5232,34 @@ function endMissing() {
   return `<div class="wrap"><div class="card stack"><h3>정산할 결과가 없습니다</h3><div><button class="btn primary" data-act="mtAgain">타이틀로</button></div></div></div>`;
 }
 
-UI.views.end = {
-  render() {
-    const G = UI.G;
-    if (!G || !G.result) return endMissing();
+/* 결과 요약: 리더보드에 함께 올려 다른 사람이 이 결과 화면을 볼 수 있게 한다. 통장 추이는 만원 단위 */
+const KEEP = /쓰러짐|정신적 과로|건강 악화|퇴사|긴급 대출|손을 벌림|잔고 부족|아내의 한숨|들켜|집에서 온|그만하자|아내의 손목|단골이 떠났습니다|고장|파손|역류|동파|정전|누수/;
+const TKEYS = ['rev', 'cust', 'op', 'living', 'tax', 'interest', 'cogs', 'waste', 'labor', 'rent', 'etc'];
+function snapOf(G) {
+  const R = G.result, T = G.tot || {}, o = G.ops || {}, F = G.flags || {}, man = v => Math.round(fin(v) / MAN), t = {};
+  TKEYS.forEach(k => { t[k] = Math.round(fin(T[k])); });
+  return { v: 1,
+    r: { type: R.type, month: R.month, score: Math.round(fin(R.score)), net: Math.round(fin(R.net)), loc: R.loc || '', name: R.name || G.name || '', lines: (R.lines || []).map(l => [String(l.label), Math.round(fin(l.amount))]) },
+    t, o: { hours: o.hours || '', dayOff: o.dayOff ? 1 : 0 }, f: { div: F.famDiv ? 1 : 0, sep: F.famSep ? 1 : 0 },
+    h: (G.hist || []).map(h => [man(h.cash), man(h.op), man(h.net), man(h.debt)]),
+    l: (G.log || []).filter(e => e.m > 0 && (e.tone === 'bad' || KEEP.test(e.title || ''))).slice(-250).map(e => [e.m, e.tone === 'bad' ? 1 : 0, String(e.title || '').slice(0, 30)]) };
+}
+/* 받은 요약을 결과 화면이 읽는 모양으로. 남이 올린 값이라 전부 다듬는다. 못 쓰면 null */
+function gOf(s) {
+  if (!s || typeof s !== 'object' || !s.r || typeof s.r !== 'object') return null;
+  const n = v => fin(+v), st = (v, k) => String(v == null ? '' : v).slice(0, k), arr = v => (Array.isArray(v) ? v : []), ob = v => (v && typeof v === 'object' ? v : {});
+  const r = s.r, t = ob(s.t), T = {}; TKEYS.forEach(k => { T[k] = n(t[k]); });
+  const month = Math.max(0, Math.min(60, Math.round(n(r.month))));
+  return { name: st(r.name, 12),
+    result: { type: st(r.type, 12), month, score: n(r.score), net: n(r.net), loc: st(r.loc, 20), name: st(r.name, 12), lines: arr(r.lines).slice(0, 12).map(l => ({ label: st(arr(l)[0], 30), amount: n(arr(l)[1]) })) },
+    tot: T, ops: { hours: st(ob(s.o).hours, 8), dayOff: !!ob(s.o).dayOff }, flags: { famDiv: !!ob(s.f).div, famSep: !!ob(s.f).sep },
+    hist: arr(s.h).slice(0, 60).map(h => { h = arr(h); return { cash: n(h[0]) * MAN, op: n(h[1]) * MAN, net: n(h[2]) * MAN, debt: n(h[3]) * MAN }; }),
+    log: arr(s.l).slice(0, 250).map(e => { e = arr(e); return { m: Math.max(1, Math.min(60, Math.round(n(e[0])))), tone: e[1] ? 'bad' : '', title: st(e[2], 30) }; }) };
+}
+UI.resultSnap = snapOf; UI.resultFromSnap = gOf;
+
+/* peek: 다른 사장님의 결과를 볼 때. 리더보드와 아래 버튼을 뺀다 */
+function endHTML(G, peek) {
     const R = G.result, T = G.tot || {}, m = Math.max(0, R.month || 0), score = fin(R.score), rev = fin(T.rev);
     const seed = E.TUNE.seed;
     const tone = toneOf(score);
@@ -5257,24 +5343,76 @@ UI.views.end = {
     ${verdict}
     <div class="grid2">${rcpt}<div class="stack">${tiles}${wage}</div></div>
     <div class="grid2"><div class="stack">${flowCard}${chart}</div><div class="stack">${marks}${back}</div></div>
-    <section class="card stack tight">${mine}${UI.leaderboardHTML({ limit: 10 })}</section>
+    ${peek ? '' : `<section class="card stack tight">${mine}${UI.leaderboardHTML({ limit: 10 })}</section>
     <div class="row mt-actions">
       <button class="btn primary lg" data-act="mtAgain">다시 도전</button>
-      <button class="btn" data-act="mtCopy">결과 복사</button>
-    </div>
+      <button class="btn" id="mt-share" data-act="mtShare">결과 공유</button>
+      <button class="btn" data-act="mtCopy">글로 복사</button>
+    </div>`}
   </div>
 </div>`;
+}
+
+UI.views.end = {
+  render() {
+    const G = UI.G;
+    if (!G || !G.result) return endMissing();
+    return endHTML(G, false);
   },
   mount() {
     const G = UI.G;
     if (!G || !G.result) return;
     UI.clearSave();
     const res = G.result;
-    if (!res._submitted) setTimeout(() => { try { const p = window.LB && window.LB.submit(res); if (p && p.catch) p.catch(() => {}); } catch (e) {} }, 0);
+    if (!res._submitted) setTimeout(() => { try { const p = window.LB && window.LB.submit(res, snapOf(G)); if (p && p.catch) p.catch(() => {}); } catch (e) {} }, 0);
   }
 };
 
 UI.actions.mtAgain = function () { UI.G = null; UI.go('title'); };
+
+/* ───────── 다른 사장님의 결과 보기 ───────── */
+UI.views.peek = {
+  render() {
+    const P = UI.state.peek;
+    if (!P) return endMissing();
+    const r = P.row, kind = UI.END_KO[r.type];
+    const bar = `<div class="wrap mt-peekbar"><button class="btn" id="mt-back" data-act="mtBack">‹ 돌아가기</button><span class="small muted">리더보드 <b>${UI.int(P.rank)}위</b> · 도전 ${UI.int(r.plays)}회 중 최고 기록</span></div>`;
+    if (P.loading) return bar + `<div class="wrap"><div class="card"><p class="sub">불러오는 중…</p></div></div>`;
+    if (!P.G) return bar + `<div class="wrap"><div class="card stack tight"><h3>${UI.esc(r.name)} 사장님</h3><p class="mt-score num ${toneOf(r.best)}">${UI.signed(r.best)}</p><p class="sub">${kind ? UI.esc(kind) + ' · ' : ''}${UI.int(r.months)}개월 · ${UI.esc(r.loc || '-')}</p><p class="small muted">자세한 결과가 저장되지 않은 기록입니다.</p></div></div>`;
+    return bar + endHTML(P.G, true);
+  }
+};
+UI.actions.mtView = function (id) {
+  const LB = LBX(), rows = LB.rows || [], i = rows.findIndex(r => r.id === id);
+  if (i < 0) return false;
+  const from = UI.state.view === 'peek' ? (UI.state.peek || {}).from : UI.state.view;
+  const P = UI.state.peek = { row: Object.assign({}, rows[i]), rank: i + 1, from, loading: true, G: null };
+  UI.state.view = 'peek';   // 저장하지 않는다(새로 고치면 타이틀로)
+  const done = s => { if (UI.state.peek !== P) return; P.loading = false; P.G = gOf(s); UI.render(); };
+  let p; try { p = LB.detail ? LB.detail(id) : null; } catch (e) { p = null; }
+  Promise.resolve(p).then(done, () => done(null));
+};
+UI.actions.mtBack = function () {
+  const f = (UI.state.peek || {}).from; UI.state.peek = null;
+  UI.state.view = f === 'end' && UI.G && UI.G.result ? 'end' : 'title';
+};
+/* 공유 주소. 이번 판이 내 최고 기록이고 공개 리더보드에 올랐으면 그 결과로 바로 가는 주소 */
+const SITE = 'https://seedsong2.github.io/jangsa/';
+UI.shareURL = function () {
+  const LB = LBX(), G = UI.G, mine = (LB.rows || []).find(r => r.me);
+  let base = SITE;
+  if (LB.remote && UI.hasDOM && /^https?:$/.test(location.protocol) && !/^(localhost|127[.]|[[]::1[\]])/.test(location.host)) base = location.origin + location.pathname;
+  return LB.remote && LB.status === 'shared' && mine && /^[0-9a-f]{6,24}$/.test(mine.id) && G && G.result && fin(G.result.score) >= mine.best ? base + '?r=' + mine.id : base;
+};
+/* ?r=<꼬리표> 로 들어오면 순위표가 뜨는 대로 그 결과를 연다(한 번만) */
+let deepDone = false;
+function deepLink() {
+  if (deepDone || !UI.hasDOM) return;
+  const m = /[?&]r=([0-9a-f]{6,24})(?:&|$)/.exec(location.search || '');
+  if (!m) { deepDone = true; return; }
+  if (!(LBX().rows || []).some(r => r.id === m[1])) { if (LBX().status === 'shared') deepDone = true; return; }
+  deepDone = true; UI.actions.mtView(m[1]); UI.render();
+}
 
 UI.actions.mtCopy = function () {
   const G = UI.G;
@@ -5295,9 +5433,245 @@ UI.actions.mtCopy = function () {
 const baseMount = UI.views.title.mount;
 UI.views.title.mount = function (root) {
   if (baseMount) baseMount(root);
+  setTimeout(deepLink, 0);
   const el = root.querySelector && root.querySelector('#mtName');
   if (el) el.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); UI.act('mtStart', null, el, ev); } });
 };
+})();
+
+;
+/* ui-share.js */
+/* 장사의 신 — 결과 공유 (이미지 카드 + 글)
+   등록: UI.actions.mtShare, UI.share = { model, draw, text } */
+(function () {
+'use strict';
+const UI = window.UI, E = UI.E;
+const MAN = E.MAN;
+const fin = v => (isFinite(v) ? +v : 0);
+const HOST = 'seedsong2.github.io/jangsa';
+const W = 1080, H = 1350;
+const LBX = () => window.LB || { rows: [], summary: () => ({ players: 0, myRank: 0, mine: null, plays: 0, wins: 0, winRate: 0 }) };
+
+function durFallback(m) {
+  m = Math.max(0, Math.round(fin(m)));
+  if (m === 0) return '개업 직후';
+  const y = Math.floor(m / 12), r = m % 12;
+  return (y ? y + '년' : '') + (y && r ? ' ' : '') + (r ? r + '개월' : '');
+}
+function tierFallback(score) {
+  if (score >= 10000 * MAN) return '장사의 신';
+  if (score >= 3000 * MAN) return '골목의 고수';
+  if (score > 0) return '살아남은 사장님';
+  if (score > -3000 * MAN) return '본전도 못 건진 사장님';
+  if (score > -10000 * MAN) return '빚만 남은 사장님';
+  return '모든 것을 잃은 사장님';
+}
+const tierOf = s => (typeof UI.tierOf === 'function' ? UI.tierOf(s) : tierFallback(s));
+const durOf = m => (typeof UI.durLabel === 'function' ? UI.durLabel(m) : durFallback(m));
+const str = v => String(v == null ? '' : v);
+
+/* ───────── 모델 (순수 데이터) ───────── */
+function model(G) {
+  const R = (G && G.result) || {}, T = (G && G.tot) || {};
+  const score = fin(R.score), m = Math.max(0, Math.round(fin(R.month)));
+  const LB = LBX(), rows = Array.isArray(LB.rows) ? LB.rows : [];
+  let S = {};
+  try { S = LB.summary() || {}; } catch (e) { S = {}; }
+  const rowOf = (r, rank) => ({ rank, name: str(r.name), best: fin(r.best), me: !!r.me });
+  const top = rows.slice(0, 5).map((r, i) => rowOf(r, i + 1));
+  const myIdx = rows.findIndex(r => r && r.me);
+  const myRank = myIdx >= 0 ? myIdx + 1 : 0;
+  const mine = myIdx >= 5 ? rowOf(rows[myIdx], myRank) : null;
+  const plays = Math.round(fin(S.plays)), wins = Math.round(fin(S.wins));
+  const rate = plays ? wins / plays : 0;
+  return {
+    name: str(R.name || (G && G.name) || '무명 사장'),
+    tier: tierOf(score),
+    kind: UI.END_KO[R.type] || str(R.type),
+    duration: durOf(m),
+    score,
+    scoreText: UI.signed(score),
+    shop: str(R.loc),
+    stats: [
+      ['총매출', UI.won(fin(T.rev))],
+      ['다녀간 손님', UI.int(fin(T.cust)) + '명'],
+      ['월평균 영업이익', UI.signed(m ? fin(T.op) / m : 0)],
+      ['가져간 생활비', UI.won(fin(T.living))]
+    ],
+    top, mine, myRank,
+    players: rows.length,
+    summary: '흑자 ' + UI.int(wins) + '/' + UI.int(plays) + '회 (' + UI.pct(rate) + ')',
+    host: HOST
+  };
+}
+
+/* ───────── 글 ───────── */
+function text(G) {
+  const M = model(G);
+  const lines = [
+    M.name + ' 사장님의 장사의 신 기록',
+    M.tier + ' · ' + M.kind + ' (' + M.duration + ' 영업)',
+    '최종 순수익 ' + M.scoreText
+  ];
+  if (M.myRank) lines.push('리더보드 ' + UI.int(M.myRank) + '위 / ' + UI.int(M.players) + '명');
+  let url = '';
+  try { url = UI.shareURL ? str(UI.shareURL()) : ''; } catch (e) { url = ''; }
+  if (url) lines.push(url);
+  return lines.join('\n');
+}
+
+/* ───────── 카드 그리기 ───────── */
+function palette() {
+  const P = { kim: '#1C2A22', kimInk: '#F4F7F1', accent: '#F2C200', ink: '#16221B', ink2: '#4B5A51', ink3: '#76857A', surface: '#FBFCF9', surface2: '#F2F5EE', line: '#D3DACF', good: '#17804A', bad: '#C9341F' };
+  try {
+    if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') return P;
+    const root = document.documentElement, th = root.getAttribute('data-theme');
+    const dark = th === 'dark' || (th !== 'light' && typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches);
+    if (dark) return P;   // 카드는 항상 밝은 색
+    const cs = getComputedStyle(root), get = (k, d) => (cs.getPropertyValue('--' + k) || '').trim() || d;
+    return { kim: get('kim', P.kim), kimInk: get('kim-ink', P.kimInk), accent: get('accent', P.accent), ink: get('ink', P.ink), ink2: get('ink2', P.ink2), ink3: get('ink3', P.ink3), surface: get('surface', P.surface), surface2: get('surface2', P.surface2), line: get('line', P.line), good: get('good', P.good), bad: get('bad', P.bad) };
+  } catch (e) { return P; }
+}
+const F = {
+  brand: s => s + 'px "Black Han Sans", "IBM Plex Sans KR", sans-serif',
+  text: (s, w) => (w || 500) + ' ' + s + 'px "IBM Plex Sans KR", "Noto Sans KR", sans-serif',
+  num: (s, w) => (w || 600) + ' ' + s + 'px "IBM Plex Mono", ui-monospace, monospace'
+};
+function ellipsis(ctx, s, maxW) {
+  s = str(s);
+  if (ctx.measureText(s).width <= maxW) return s;
+  let lo = 0, hi = s.length;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (ctx.measureText(s.slice(0, mid) + '…').width <= maxW) lo = mid; else hi = mid - 1; }
+  return s.slice(0, lo) + '…';
+}
+function fitFont(ctx, s, maxW, size, mk) {
+  for (; size > 16; size -= 4) { ctx.font = mk(size); if (ctx.measureText(s).width <= maxW) break; }
+  ctx.font = mk(size);
+}
+function rrect(ctx, x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+async function draw(M, opt) {
+  try { if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
+  const cv = opt && opt.canvas ? opt.canvas : document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  if (!ctx) throw new Error('no 2d context');
+  const C = palette(), PAD = 64;
+  const T = (s, x, y, font, color, align) => { ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align || 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText(str(s), x, y); };
+  ctx.fillStyle = C.surface; ctx.fillRect(0, 0, W, H);
+  // 머리띠
+  ctx.fillStyle = C.kim; ctx.fillRect(0, 0, W, 150);
+  ctx.fillStyle = C.accent; ctx.fillRect(0, 150, W, 8);
+  T('장사의 신', PAD, 98, F.brand(64), C.kimInk);
+  T('김밥집 창업 시뮬레이션', W - PAD, 96, F.text(28, 500), C.kimInk, 'right');
+  // 등급
+  fitFont(ctx, M.tier, W - 2 * PAD, 100, F.brand);
+  T(M.tier, W / 2, 290, ctx.font, C.ink, 'center');
+  // 점수
+  const col = M.score > 0 ? C.good : M.score < 0 ? C.bad : C.ink;
+  fitFont(ctx, M.scoreText, W - 2 * PAD, 120, s => F.num(s, 700));
+  T(M.scoreText, W / 2, 430, ctx.font, col, 'center');
+  T('최종 순수익', W / 2, 482, F.text(30, 500), C.ink3, 'center');
+  // 한 줄
+  ctx.font = F.text(32, 500);
+  T(ellipsis(ctx, M.kind + ' · ' + M.duration + ' 영업 · ' + M.name + ' 사장님' + (M.shop ? ' · ' + M.shop : ''), W - 2 * PAD), W / 2, 540, F.text(32, 500), C.ink2, 'center');
+  // 숫자 2x2
+  const gw = (W - 2 * PAD - 24) / 2, gh = 110, gy = 575;
+  M.stats.forEach((s, i) => {
+    const x = PAD + (i % 2) * (gw + 24), y = gy + Math.floor(i / 2) * (gh + 20);
+    rrect(ctx, x, y, gw, gh, 16); ctx.fillStyle = C.surface2; ctx.fill(); ctx.strokeStyle = C.line; ctx.lineWidth = 2; ctx.stroke();
+    T(s[0], x + 24, y + 38, F.text(26, 500), C.ink3);
+    fitFont(ctx, s[1], gw - 48, 40, z => F.num(z, 700));
+    T(s[1], x + 24, y + 88, ctx.font, C.ink);
+  });
+  // 리더보드
+  const ly = 855;
+  T('리더보드', PAD, ly + 20, F.brand(40), C.ink);
+  const list = M.top.map(r => ({ r }));
+  if (M.mine) { list.push({ gap: true }); list.push({ r: M.mine }); }
+  let y = ly + 44; const rh = 48;
+  if (!list.length) T('아직 기록이 없습니다.', PAD, y + 34, F.text(28, 500), C.ink3);
+  list.forEach(it => {
+    if (it.gap) { T('⋯', W / 2, y + 34, F.text(28, 500), C.ink3, 'center'); y += rh; return; }
+    const r = it.r;
+    if (r.me) { rrect(ctx, PAD - 12, y, W - 2 * PAD + 24, rh - 4, 10); ctx.fillStyle = C.accent; ctx.fill(); }
+    const fg = r.me ? '#1A1600' : C.ink;
+    T(r.rank + '위', PAD, y + 33, F.num(28, 700), fg);
+    const bestTxt = UI.signed(r.best);
+    ctx.font = F.num(28, 700);
+    const bw = ctx.measureText(bestTxt).width;
+    ctx.font = F.text(30, r.me ? 700 : 500);
+    T(ellipsis(ctx, r.name + (r.me ? ' (나)' : ''), W - 2 * PAD - 150 - bw - 20), PAD + 120, y + 33, ctx.font, fg);
+    T(bestTxt, W - PAD, y + 33, F.num(28, 700), r.me ? '#1A1600' : (r.best > 0 ? C.good : r.best < 0 ? C.bad : C.ink), 'right');
+    y += rh;
+  });
+  // 바닥
+  ctx.fillStyle = C.kim; ctx.fillRect(0, H - 90, W, 90);
+  T(M.summary, PAD, H - 34, F.text(28, 500), C.kimInk);
+  T(M.host, W - PAD, H - 34, F.num(26, 500), C.accent, 'right');
+  return cv;
+}
+
+/* ───────── 동작 ───────── */
+function toBlob(cv) {
+  return new Promise((res, rej) => {
+    try { cv.toBlob(b => (b ? res(b) : rej(new Error('toBlob null'))), 'image/png'); } catch (e) { rej(e); }
+  });
+}
+function copyText(txt) {
+  let p;
+  try { p = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(txt) : Promise.reject(new Error('no clipboard')); } catch (e) { p = Promise.reject(e); }
+  return Promise.resolve(p).then(() => true, () => {
+    try {
+      const t = document.createElement('textarea'); t.value = txt; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.appendChild(t); t.select(); t.setSelectionRange(0, txt.length);
+      const ok = document.execCommand && document.execCommand('copy'); t.remove(); return !!ok;
+    } catch (e) { return false; }
+  });
+}
+function fail() { try { UI.toast('공유를 준비하지 못했습니다.', 'bad'); } catch (e) {} return false; }
+
+UI.actions.mtShare = function () {
+  const G = UI.G;
+  if (!UI.hasDOM || !G || !G.result) return false;
+  return (async () => {
+    let url = null;
+    try {
+      const M = model(G), txt = text(G);
+      const blob = await toBlob(await draw(M));
+      let file = null;
+      try { file = new File([blob], 'jangsa-result.png', { type: 'image/png' }); } catch (e) { file = null; }
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], text: txt }); return false; }
+        catch (e) { if (e && e.name === 'AbortError') return false; /* 그 밖의 오류는 모달로 */ }
+      }
+      url = URL.createObjectURL(blob);
+      const body = '<div class="sh-wrap"><img class="sh-img" src="' + UI.esc(url) + '" alt="결과 카드">' +
+        '<div class="sh-acts"><a class="btn primary" download="jangsa-result.png" href="' + UI.esc(url) + '">이미지 저장</a><button type="button" class="btn" id="shCopy">글 복사</button></div>' +
+        '<p class="sh-hint">이미지를 길게 눌러 저장할 수도 있습니다.</p></div>';
+      const u = url;
+      /* 모달 버튼은 누르면 닫히므로 '글 복사'는 본문에 두고 onOpen 에서 연결한다. 모달 Promise 는 닫힐 때 풀린다 */
+      await UI.modal({
+        title: '결과 공유', body, wide: true, buttons: [{ label: '닫기' }],
+        onOpen: el => {
+          const b = el.querySelector('#shCopy');
+          if (b) b.addEventListener('click', () => { copyText(txt).then(ok => { if (ok) UI.toast('글을 복사했습니다.', 'good'); else fail(); }); });
+        }
+      });
+      try { URL.revokeObjectURL(u); } catch (e) {}
+      url = null;
+    } catch (e) {
+      if (url) { try { URL.revokeObjectURL(url); } catch (e2) {} }
+      fail();
+    }
+    return false;
+  })().catch(() => fail());
+};
+
+UI.share = { model, draw, text };
 })();
 
 ;
@@ -5950,7 +6324,7 @@ function topStrip(G) {
     </div>
     <div class="rn-t2">
       <div class="rn-st"><span class="k">통장</span><span class="v num ${low ? 'rn-bad' : ''}">${won(G.cash)}</span></div>
-      <div class="rn-st"><span class="k">대출 잔액</span><span class="v num">${won(debt)}</span></div>
+      <div class="rn-st rn-st-debt"><span class="k">대출 잔액</span><span class="v num">${won(debt)}</span></div>
       <div class="rn-st"><span class="k">평판</span><span class="v num">★${UI.stars(G.rep)}</span></div>
       <div class="rn-st"><span class="k">인지도</span><span class="v num">${pct(G.aware)}</span></div>
       <div class="rn-st"><span class="k">사장 체력</span><span class="v"><span class="rn-mini ${stCls}"><i style="width:${Math.max(0, Math.min(100, G.stamina)).toFixed(0)}%"></i></span><span class="num tiny">${Math.round(G.stamina)}</span></span></div>
@@ -6008,12 +6382,18 @@ function feedRows() {
   const f = clock.feed.slice(-4).reverse(); if (!f.length) return '';
   return `<div class="rn-feed">${f.map((e, i) => `<div class="rn-fd ${esc(e.tone)}${i === 0 && e.day === clock.day ? ' new' : ''}"><span class="rn-fdd num">${e.day}일</span><div><b>${e.tone === 'news' ? '<span class="rn-nw">뉴스</span>' : ''}${esc(e.title)}</b><div class="small sub">${esc(e.text)}</div></div></div>`).join('')}</div>`;
 }
+/* 오늘 탭(모바일): 멈춰 있을 때 지난달 성적 한 줄. 누르면 결산으로 */
+function lastCard(G) {
+  const R = G.last; if (!R) return '';
+  return `<button type="button" class="card rn-lastm" id="rn-lastm" data-act="rnSec" data-arg="report"><span class="spread"><b>${UI.calLabel(R.m)} 결산</b><span class="small muted">자세히 ›</span></span>
+    <span class="rn-lm3"><span><i>매출</i><b class="num">${won(R.rev)}</b></span><span><i>영업이익</i><b class="num ${UI.wonCls(R.op)}">${UI.signed(R.op)}</b></span><span><i>통장 증감</i><b class="num ${UI.wonCls(R.cashDelta)}">${UI.signed(R.cashDelta)}</b></span></span></button>`;
+}
 /* 오늘: 하루씩 차오르는 이번 달 */
 function liveCard(G) {
   const R = clock.R;
   if (!R) {
     const first = G.month === 0;
-    return `<section class="card rn-live" id="rn-live"><div class="spread"><h3>${esc(UI.calLabel(G.month + 1))} 영업 대기</h3><span class="row tight">${sceneBtn()}<span class="tag warn">시간 멈춤</span></span></div></section>`;
+    return `<section class="card rn-live" id="rn-live"><div class="spread"><h3>${esc(UI.calLabel(G.month + 1))} 영업 대기</h3><span class="row tight">${sceneBtn()}<span class="tag warn">시간 멈춤</span></span></div></section>` + lastCard(G);
   }
   const d = clock.day, days = R.days || [], mx = Math.max(1, ...days);
   let cum = 0; for (let i = 0; i < d; i++) cum += days[i] || 0;
@@ -6187,7 +6567,7 @@ function tabMenu(G) {
       <button type="button" class="btn sm" id="rn-add-${id}" data-act="rnAdd" data-arg="${id}" ${G.cash < cost ? 'disabled' : ''}>추가 ${won(cost)}</button></div>`;
   }).join('');
   return `<div class="stack">
-    <div class="card"><h3>재료 등급</h3><div class="opts">${Object.keys(E.GRADE).map(g => `<button type="button" class="opt ${G.grade === g ? 'sel' : ''}" id="rn-gr-${g}" data-act="rnGrade" data-arg="${g}"><span class="t">${E.GRADE[g].name}</span><span class="d">${E.GRADE[g].desc}</span></button>`).join('')}</div></div>
+    <div class="card"><h3>재료 등급</h3><div class="opts rn-o3">${Object.keys(E.GRADE).map(g => `<button type="button" class="opt ${G.grade === g ? 'sel' : ''}" id="rn-gr-${g}" data-act="rnGrade" data-arg="${g}"><span class="t">${E.GRADE[g].name.replace(' 재료', '')}<span class="rn-o3x"> 재료</span></span><span class="d">${E.GRADE[g].desc}</span></button>`).join('')}</div><div class="rn-o3n small muted">${esc(E.GRADE[G.grade].desc)}</div></div>
     <div class="card"><h3>현재 메뉴 ${ids.length}개</h3>
       <div class="tbl-wrap"><table class="tbl rn-mt"><thead><tr><th>메뉴</th><th>판매가 (100원씩)</th><th class="r">원가율</th><th class="r">지난달</th><th>레시피</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
       ${est ? `<p class="tiny muted" style="margin-top:8px">메뉴 1개당 월 7만원 · 주방 속도 −${pct(est.kitchenSlow)}</p>` : ''}</div>
@@ -6221,9 +6601,9 @@ function tabOps(G) {
   const R = G.last, est = E.estimate(G), mt = E.maxTables(G);
   const meter = (label, v, cls, text) => `<div class="rn-meter"><div class="spread"><b class="small">${label}</b><span class="num small">${Math.round(v)} / 100</span></div>${UI.bar(v / 100, cls)}${text ? `<div class="tiny muted">${text}</div>` : ''}</div>`;
   return `<div class="stack">
-    <div class="card"><h3>영업 시간</h3><div class="opts">${Object.keys(E.HOURS).map(k => `<button type="button" class="opt ${G.ops.hours === k ? 'sel' : ''}" id="rn-h-${k}" data-act="rnHours" data-arg="${k}"><span class="t">${E.HOURS[k].name}</span><span class="d">${E.HOURS[k].desc}</span></button>`).join('')}</div>
+    <div class="card"><h3>영업 시간</h3><div class="opts rn-o3">${Object.keys(E.HOURS).map(k => `<button type="button" class="opt ${G.ops.hours === k ? 'sel' : ''}" id="rn-h-${k}" data-act="rnHours" data-arg="${k}"><span class="t">${E.HOURS[k].name}</span><span class="d">${E.HOURS[k].desc}</span></button>`).join('')}</div><div class="rn-o3n small muted">${esc(E.HOURS[G.ops.hours].desc)}</div>
       <div style="margin-top:10px">${sw('rn-dayoff', 'rnDayOff', G.ops.dayOff, '일요일 휴무')}</div></div>
-    <div class="card"><h3>재료 준비량</h3><div class="opts">${Object.keys(E.PREP).map(k => `<button type="button" class="opt ${G.ops.prep === k ? 'sel' : ''}" id="rn-p-${k}" data-act="rnPrep" data-arg="${k}"><span class="t">${E.PREP[k].name}</span><span class="d">${E.PREP[k].desc}</span></button>`).join('')}</div>
+    <div class="card"><h3>재료 준비량</h3><div class="opts rn-o3">${Object.keys(E.PREP).map(k => `<button type="button" class="opt ${G.ops.prep === k ? 'sel' : ''}" id="rn-p-${k}" data-act="rnPrep" data-arg="${k}"><span class="t">${E.PREP[k].name}</span><span class="d">${E.PREP[k].desc}</span></button>`).join('')}</div><div class="rn-o3n small muted">${esc(E.PREP[G.ops.prep].desc)}</div>
       ${R ? `<p class="small sub" style="margin-top:8px">지난달 버린 재료 <b class="num">${won(R.waste)}</b> · 품절로 놓친 손님 <b class="num ${R.lost.stock > 0 ? 'warn' : ''}">${int(R.lost.stock)}명</b></p>` : ''}</div>
     <div class="card"><h3>테이블</h3><div class="row"><div class="stepper"><button type="button" id="rn-tb-m" data-act="rnTables" data-arg="-1" aria-label="테이블 줄이기">−</button><span class="val">${G.tables}세트</span><button type="button" id="rn-tb-p" data-act="rnTables" data-arg="1" aria-label="테이블 늘리기">+</button></div><span class="small muted">최대 ${mt}세트 · 1세트 추가 ${won(E.TABLE_COST)}</span></div>
       ${est ? `<p class="tiny muted" style="margin-top:6px">점심 좌석 수용 약 ${int(est.seatCap)}명</p>` : ''}</div>
