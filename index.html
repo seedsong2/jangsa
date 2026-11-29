@@ -198,6 +198,17 @@ input[type="range"] { width: 100%; accent-color: var(--kim); }
 .brand { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-display); font-size: 1.3rem; line-height: 1; color: var(--ink); white-space: nowrap; }
 .brand i { width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle at 50% 50%, var(--accent) 0 22%, var(--surface) 23% 62%, var(--kim) 63% 100%); flex: none; border: 1px solid var(--kim); }
 
+/* ── 좁은 화면: 누르는 곳을 키우고 알림은 위에 ── */
+@media (max-width: 720px) {
+  .btn.sm { min-height: 38px; padding: 7px 12px; }
+  .stepper button { width: 40px; height: 40px; font-size: 1.15rem; }
+  .stepper .val { min-width: 70px; }
+  .switch { min-height: 40px; }
+  .switch input { width: 22px; height: 22px; }
+  .toasts { bottom: auto; top: calc(10px + env(safe-area-inset-top, 0px)); width: calc(100% - 24px); }
+  #app[data-view="run"] ~ .toasts { top: calc(78px + env(safe-area-inset-top, 0px)); }
+}
+
 /* 장사의 신 — 타이틀·결과·도움말 스타일 (에이전트 D). 색은 base.css 토큰만 사용 */
 
 /* ── 타이틀 ── */
@@ -278,6 +289,9 @@ input[type="range"] { width: 100%; accent-color: var(--kim); }
 .mt-help ul { margin: 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: 3px; color: var(--ink2); }
 .mt-help b { color: var(--ink); }
 
+/* 좁은 화면: 리더보드 이름이 여러 줄로 꺾이지 않게 */
+@media (max-width: 720px) { .mt-tbl th, .mt-tbl td { padding-inline: 6px; } .mt-tbl td:nth-child(2) { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+
 /* 장사의 신 — 창업 준비 화면 스타일 (지도 전용 토큰 포함) */
 :root {
   --map-ground: #E4EADF; --map-road: #FBFCF9; --map-road-line: #C9D1C3; --map-block: #CFD8CA; --map-block-line: #A9B6A4;
@@ -303,7 +317,6 @@ input[type="range"] { width: 100%; accent-color: var(--kim); }
 .su-step.done .su-no { background: var(--good-soft); color: var(--good); border-color: transparent; }
 .su-step.cur { background: var(--kim); color: var(--kim-ink); border-color: var(--kim); }
 .su-step.cur .su-no { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
-@media (max-width: 600px) { .su-step:not(.cur) .su-lb { display: none; } .su-step:not(.cur) { padding-right: 6px; } }
 
 .su-side { position: sticky; top: 12px; }
 @media (max-width: 900px) { .su-side { position: static; } }
@@ -392,6 +405,62 @@ input[type="range"] { width: 100%; accent-color: var(--kim); }
 
 /* 직원 카드 머리(얼굴 + 이름) */
 .su-staff-h { display: flex; gap: 12px; align-items: flex-start; }
+
+/* ───────── 모바일(좁은 화면) 전용 ───────── */
+.su-dock { display: none; }
+@media (max-width: 720px) {
+  /* 단계 표시: 6칸 같은 폭, 번호 원 아래에 이름 */
+  #app[data-view="setup"] .su-steps ol { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; }
+  #app[data-view="setup"] .su-steps li { min-width: 0; }
+  #app[data-view="setup"] .su-step { width: 100%; min-height: 44px; flex-direction: column; justify-content: center; gap: 2px; padding: 4px 1px; border-radius: 8px; font-weight: 500; }
+  #app[data-view="setup"] .su-step.cur { font-weight: 800; }
+  #app[data-view="setup"] .su-step .su-lb { display: block; max-width: 100%; font-size: .68rem; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.03em; }
+
+  /* 상가 비교표: 한 상가 = 두 줄짜리 줄(표 마크업 유지) */
+  #app[data-view="setup"] .su-loc, #app[data-view="setup"] .su-loc tbody { display: block; }
+  #app[data-view="setup"] .su-loc thead { display: none; }
+  #app[data-view="setup"] .su-loc tr { display: grid; grid-template-columns: 30px auto auto minmax(0, 1fr) auto; align-content: center; align-items: center; min-height: 54px; padding: 6px 4px; border-bottom: 1px solid var(--line2); }
+  #app[data-view="setup"] .su-loc tr:last-child { border-bottom: 0; }
+  #app[data-view="setup"] .su-loc td { padding: 0; border: 0; background: transparent; text-align: left; min-width: 0; }
+  #app[data-view="setup"] .su-loc tr.me, #app[data-view="setup"] .su-loc tr.me td { background: var(--accent-soft); }
+  #app[data-view="setup"] .su-loc tr[data-act]:hover td { background: transparent; }
+  #app[data-view="setup"] .su-loc tr.me[data-act]:hover td { background: var(--accent-soft); }
+  #app[data-view="setup"] .su-loc td:nth-child(1) { grid-column: 1; grid-row: 1; font-weight: 700; }
+  #app[data-view="setup"] .su-loc td:nth-child(2) { grid-column: 2 / 5; grid-row: 1; display: flex; align-items: center; gap: 6px; }
+  #app[data-view="setup"] .su-loc td:nth-child(2) .btn { display: block; min-width: 0; max-width: 100%; min-height: 0; padding: 0; border: 0; background: transparent; font-weight: 700; font-size: .95rem; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #app[data-view="setup"] .su-loc td:nth-child(6) { grid-column: 5; grid-row: 1; justify-self: end; padding-left: 8px; }
+  #app[data-view="setup"] .su-loc td:nth-child(n+3):nth-child(-n+5) { grid-row: 2; font-size: .76rem; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #app[data-view="setup"] .su-loc .su-c-size { grid-column: 2; }
+  #app[data-view="setup"] .su-loc .su-c-rent { grid-column: 3; }
+  #app[data-view="setup"] .su-loc .su-c-prem { grid-column: 4; }
+  #app[data-view="setup"] .su-loc .su-c-rent::before { content: "· 월세 "; }
+  #app[data-view="setup"] .su-loc .su-c-prem::before { content: "· 권리금 "; }
+  #app[data-view="setup"] .su-loc .su-c-rent::before, #app[data-view="setup"] .su-loc .su-c-prem::before { margin-left: 5px; font-family: var(--font-body); }
+  #app[data-view="setup"] .su-loc .su-ms-n { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #app[data-view="setup"] .su-loc .su-ms .dot { width: 12px; height: 12px; }
+
+  /* 아래 고정 이동줄 + 접는 자금 계획 */
+  #app[data-view="setup"] .su-wrap { padding-bottom: calc(56px + 32px + env(safe-area-inset-bottom, 0px)); }
+  #app[data-view="setup"] .su-nav { display: none; }
+  #app[data-view="setup"] .su-dock { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr); align-items: center; gap: 8px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; height: calc(56px + env(safe-area-inset-bottom, 0px)); padding: 0 max(16px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(16px, env(safe-area-inset-left, 0px)); background: var(--surface); border-top: 2px solid var(--kim); }
+  #app[data-view="setup"] .su-dock .btn { min-height: 44px; }
+  #app[data-view="setup"] .su-dock-plan { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 44px; min-width: 0; padding: 2px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface2); cursor: pointer; line-height: 1.2; }
+  #app[data-view="setup"] .su-dock-plan.on { border-color: var(--ink); background: var(--accent-soft); }
+  #app[data-view="setup"] .su-dock-lb { font-size: .68rem; color: var(--ink3); font-weight: 600; }
+  #app[data-view="setup"] .su-dock-amt { font-size: .95rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  #app[data-view="setup"] .su-dock-amt.neg { color: var(--bad); }
+  #app[data-view="setup"] .su-side { display: none; }
+  #app[data-view="setup"] .su-side.open { display: block; position: fixed; left: 0; right: 0; bottom: calc(56px + env(safe-area-inset-bottom, 0px)); z-index: 55; max-height: 60vh; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-top: 1px solid var(--line); box-shadow: var(--shadow); }
+  #app[data-view="setup"] .su-side.open .receipt { border: 0; border-radius: 0; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+  /* 누르는 크기(높이 40px 이상) */
+  #app[data-view="setup"] .stepper button { width: 44px; height: 44px; font-size: 1.15rem; }
+  #app[data-view="setup"] .stepper .val { min-width: 64px; }
+  #app[data-view="setup"] .switch { min-height: 44px; }
+  #app[data-view="setup"] .switch input { width: 24px; height: 24px; flex: none; }
+  #app[data-view="setup"] .su-staff .btn.sm { min-height: 40px; padding: 8px 14px; }
+  #app[data-view="setup"] .su-loan input[type="range"] { min-height: 32px; }
+}
 
 /* 장사의 신 — 영업 화면 (ui-run.js). 색은 모두 base.css 토큰. */
 
@@ -482,7 +551,6 @@ input[type="range"] { width: 100%; accent-color: var(--kim); }
 .rn-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; background: var(--surface); border-top: 2px solid var(--kim); box-shadow: var(--shadow); }
 .rn-bar-in { max-width: 1180px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
 .rn-go { flex: 1 1 220px; min-width: 0; }
-@media (max-width: 480px) { .rn-bar-in { gap: 6px 10px; padding-top: 8px; } .rn-go { flex-basis: 100%; } }
 
 /* ── 오늘 카드(하루씩 흐르는 시간) ── */
 .rn-live { border: 1.5px solid var(--kim); }
@@ -504,9 +572,7 @@ input[type="range"] { width: 100%; accent-color: var(--kim); }
 .rn-evi { flex: none; }
 
 /* 하단 고정 바가 두 줄이 되는 좁은 화면에서는 본문 아래 여백을 더 준다 */
-@media (max-width: 480px) { #app[data-view="run"] .wrap { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); } }
 /* 좁은 화면에서는 하단 바가 세 줄이라 알림을 그 위로 올린다 */
-@media (max-width: 480px) { #app[data-view="run"] ~ .toasts { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); } }
 
 /* ── 가게 내부 그림 ── */
 .rn-scene-card { padding: 8px; }
@@ -534,6 +600,65 @@ input[type="range"] { width: 100%; accent-color: var(--kim); }
 .rn-tone.news { background: var(--info, var(--ink3)); }
 @keyframes rn-pop { from { transform: translateY(-3px); opacity: .3; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .rn-pay.now, .rn-fd.new { animation: none; } }
+
+/* ── 좁은 화면: 아래 탭으로 구역을 나누고 조작줄은 한 줄 ── */
+.rn-sec, .rn-extra { display: contents; }
+.rn-m, .rn-nav { display: none; }
+@media (max-width: 720px) {
+  .rn-sec { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .rn-wrap[data-sec="today"] .rn-sec:not([data-sec="today"]), .rn-wrap[data-sec="manage"] .rn-sec:not([data-sec="manage"]),
+  .rn-wrap[data-sec="report"] .rn-sec:not([data-sec="report"]), .rn-wrap[data-sec="news"] .rn-sec:not([data-sec="news"]) { display: none; }
+  #app[data-view="run"] .wrap { padding-top: 12px; padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px)); }
+  .rn-log { max-height: none; }
+
+  /* 상단: 두 줄 */
+  .rn-top-in { padding-block: 6px; gap: 4px; }
+  .rn-top .brand { display: none; }
+  .rn-t1 { flex-wrap: nowrap; gap: 10px; }
+  .rn-date { flex-direction: row; align-items: baseline; gap: 8px; white-space: nowrap; flex: 1 1 auto; overflow: hidden; }
+  .rn-sub { display: none; }
+  .rn-date .tiny { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .rn-date b { font-size: .92rem; }
+  .rn-prog { flex: 0 0 48px; min-width: 0; }
+  .rn-t2 { gap: 2px 12px; flex-wrap: nowrap; justify-content: space-between; }
+  .rn-st .v { font-size: .86rem; white-space: nowrap; }
+  .rn-mini { width: 34px; }
+
+  /* 하단: 조작 한 줄 + 구역 탭 */
+  .rn-bar-in { flex-wrap: nowrap; gap: 8px; padding: 8px max(12px, env(safe-area-inset-right, 0px)) 6px max(12px, env(safe-area-inset-left, 0px)); position: relative; }
+  .rn-go { flex: 1 1 auto; padding-block: 11px; font-size: 1rem; }
+  .rn-m { display: inline-flex; flex: none; min-height: 44px; }
+  .rn-spc { min-width: 72px; font-family: var(--font-num); }
+  .rn-moreb { width: 44px; padding-inline: 0; font-size: 1.2rem; }
+  .rn-extra { display: none; }
+  .rn-extra.open { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; position: absolute; left: 0; right: 0; bottom: 100%; padding: 10px 12px; background: var(--surface); border-top: 2px solid var(--kim); box-shadow: var(--shadow); }
+  .rn-extra .rn-speed { display: none; }
+  .rn-nav { display: grid; grid-template-columns: repeat(4, 1fr); padding: 0 max(6px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(6px, env(safe-area-inset-left, 0px)); border-top: 1px solid var(--line); }
+  .rn-nav button { position: relative; min-height: 46px; border: 0; background: transparent; color: var(--ink3); font-weight: 600; font-size: .92rem; cursor: pointer; }
+  .rn-nav button.on { color: var(--ink); box-shadow: inset 0 3px 0 var(--accent); }
+  .rn-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--bad); margin-left: 4px; vertical-align: top; }
+
+  /* 관리 탭: 3칸 2줄 */
+  .rn-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; border-bottom: 0; overflow: visible; }
+  .rn-tabs .tab { border: 1px solid var(--line); border-radius: 8px; padding: 10px 4px; min-height: 42px; }
+  .rn-tabs .tab.on { border-color: var(--kim); }
+
+  /* 메뉴 표 → 카드 */
+  .rn-mt, .rn-mt tbody, .rn-lt, .rn-lt tbody { display: block; }
+  .rn-mt thead, .rn-lt thead { display: none; }
+  .rn-mt tr, .rn-lt tr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .rn-mt tr:last-child, .rn-lt tr:last-child { border-bottom: 0; }
+  .rn-mt td, .rn-lt td { display: block; padding: 0; border: 0; text-align: left; }
+  .rn-mt td:empty { display: none; }
+  .rn-mt td:nth-child(1) { flex: 1 1 110px; min-width: 0; }
+  .rn-mt td:nth-child(2) { flex: none; }
+  .rn-mt td[data-k], .rn-lt td[data-k] { font-size: .86rem; }
+  .rn-mt td[data-k]::before, .rn-lt td[data-k]::before { content: attr(data-k) " "; color: var(--ink3); font-family: var(--font); font-size: .78rem; }
+  .rn-mt td:nth-child(5) { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .rn-lt td:first-child { flex: 1 1 100%; }
+  .rn-lt td:last-child { flex: 1 1 100%; display: flex; gap: 8px; justify-content: flex-end; white-space: normal; }
+  .rn-add { gap: 10px; }
+}
 
 /* 장사의 신 — 직원 얼굴(증명사진)과 지원서. 사진은 자체 배경을 가진 하나의 그림이라 고정색을 쓴다. */
 :root {
@@ -5186,6 +5311,16 @@ function stepper(G) {
   }).join('') + `</ol></nav>`;
 }
 
+/* 모바일 아래 고정 이동줄(PC 에서는 CSS 로 숨김) */
+function dock(G) {
+  const st = UI.state, c = E.setupCost(G), open = !!st.suPlan;
+  return `<div class="su-dock" role="group" aria-label="단계 이동">
+    <button class="btn su-dock-prev" data-act="suPrev" ${st.step === 0 ? 'disabled' : ''}>이전</button>
+    <button class="su-dock-plan ${open ? 'on' : ''}" id="su-dock-plan" data-act="suPlan" aria-expanded="${open}" aria-controls="su-side"><span class="su-dock-lb">남는 운영자금</span><b class="num su-dock-amt ${c.cashAfter < 0 ? 'neg' : ''}">${won(c.cashAfter)}</b></button>
+    ${st.step < LAST ? `<button class="btn dark su-dock-next" id="su-dock-next" data-act="suNext">다음</button>` : `<button class="btn primary su-dock-next" id="su-dock-open" data-act="suOpen">개업하기</button>`}
+  </div>`;
+}
+
 function head(title, lead) {
   return `<div class="stack tight"><h2>${esc(title)}</h2>${lead ? `<p class="sub">${lead}</p>` : ''}</div>`;
 }
@@ -5345,13 +5480,13 @@ function locTable(G, sel) {
     return `<tr class="${sel === L.id ? 'me' : ''}" data-act="suPreview" data-arg="${L.id}" style="cursor:pointer">
       <td class="num">${L.no}</td>
       <td><button class="btn ghost sm" data-act="suPreview" data-arg="${L.id}" id="su-row-${L.id}">${esc(L.name)}</button>${chosen ? ' <span class="tag good">계약</span>' : ''}</td>
-      <td class="r num">${L.size}평</td>
-      <td class="r num">${won(L.rent + L.mgmt)}</td>
-      <td class="r num">${L.premium ? won(L.premium) : '없음'}</td>
-      <td><span class="row" style="gap:5px;flex-wrap:nowrap"><span class="dot ${ms}"></span>${esc(E.SEG_KO[ms])}</span></td>
+      <td class="r num su-c-size">${L.size}평</td>
+      <td class="r num su-c-rent">${won(L.rent + L.mgmt)}</td>
+      <td class="r num su-c-prem">${L.premium ? won(L.premium) : '없음'}</td>
+      <td><span class="row su-ms" style="gap:5px;flex-wrap:nowrap"><span class="dot ${ms}"></span><span class="su-ms-n">${esc(E.SEG_KO[ms])}</span></span></td>
     </tr>`;
   }).join('');
-  return `<div class="card"><h3>상가 12곳 한눈에 비교</h3><div class="tbl-wrap"><table class="tbl">
+  return `<div class="card"><h3>상가 12곳 한눈에 비교</h3><div class="tbl-wrap"><table class="tbl su-loc">
     <thead><tr><th>번호</th><th>이름</th><th class="r">평수</th><th class="r">월세</th><th class="r">권리금</th><th>주 고객</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 
@@ -5582,8 +5717,9 @@ UI.views.setup = {
             ${st.step < LAST ? `<button class="btn dark" data-act="suNext" id="su-next">다음</button>` : '<span></span>'}
           </div>
         </main>
-        <aside class="su-side" aria-label="창업 자금 계획">${receipt(G)}</aside>
+        <aside class="su-side ${st.suPlan ? 'open' : ''}" id="su-side" data-keep-scroll="su-plan" aria-label="창업 자금 계획">${receipt(G)}</aside>
       </div>
+      ${dock(G)}
     </div>`;
   },
   mount(root) {
@@ -5603,8 +5739,9 @@ UI.views.setup = {
 function goStep(n) {
   n = clampStep(n);
   if (n >= 1 && !UI.G.loc) { UI.toast('먼저 상가를 골라야 합니다.', 'bad'); UI.state.step = 0; return; }
-  UI.state.step = n;
+  UI.state.step = n; UI.state.suPlan = false;   // 단계가 바뀌면 자금 계획 패널은 접는다(맨 위 스크롤은 코어 render 가 처리)
 }
+UI.actions.suPlan = () => { UI.state.suPlan = !UI.state.suPlan; };   // 모바일 자금 계획 패널 열고 닫기
 UI.actions.suGo = arg => { goStep(+arg); };
 UI.actions.suPrev = () => { goStep(UI.state.step - 1); };
 UI.actions.suNext = () => { goStep(UI.state.step + 1); };
@@ -5676,6 +5813,7 @@ const UI = window.UI, E = UI.E;
 const esc = UI.esc, MAN = E.MAN;
 const won = UI.won, int = UI.int, pct = UI.pct;
 const TABS = [['menu', '메뉴'], ['staff', '직원'], ['ops', '운영'], ['promo', '홍보·배달'], ['fin', '자금'], ['exit', '매각·폐업']];
+const SECS = [['today', '오늘'], ['manage', '운영'], ['report', '결산'], ['news', '소식']];   // 좁은 화면에서 아래 탭으로 나누는 구역
 const SEG_ORDER = ['office', 'student', 'resident', 'transit'];
 if (UI.state) UI.state.rnBusy = false;
 
@@ -5732,7 +5870,7 @@ function topStrip(G) {
   return `<div class="rn-top"><div class="rn-top-in">
     <div class="rn-t1">
       <span class="brand"><i></i>장사의 신</span>
-      <div class="rn-date"><b>${esc(dateLabel(G))}</b><span class="tiny">${esc(sub)} · <span class="num">${mNo} / ${tm}개월</span></span></div>
+      <div class="rn-date"><b>${esc(dateLabel(G))}</b><span class="tiny"><span class="rn-sub">${esc(sub)} · </span><span class="num">${mNo} / ${tm}개월</span></span></div>
       <span class="rn-prog" title="진행 ${mNo} / ${tm}개월">${UI.bar(prog, 'accent')}</span>
     </div>
     <div class="rn-t2">
@@ -5964,7 +6102,7 @@ function tabMenu(G) {
     const rc = E.researchCost(G, id);
     return `<tr><td class="nowrap"><b>${UI.MENU_ICON[id] || ''} ${esc(it.name)}</b><div>${tag}</div></td>
       <td><div class="stepper"><button type="button" id="rn-pm-${id}" data-act="rnPrice" data-arg="${id}|-100" aria-label="${esc(it.name)} 100원 내리기">−</button><span class="val">${UI.price(price)}</span><button type="button" id="rn-pp-${id}" data-act="rnPrice" data-arg="${id}|100" aria-label="${esc(it.name)} 100원 올리기">+</button></div></td>
-      <td class="r num ${rate > .45 ? 'warn' : ''}">${pct(rate)}</td><td class="r num">${sold}</td>
+      <td class="r num ${rate > .45 ? 'warn' : ''}" data-k="원가율">${pct(rate)}</td><td class="r num" data-k="지난달">${sold}</td>
       <td class="nowrap"><span class="rn-star" title="레시피 ${lv}단계">${'★'.repeat(lv)}${'☆'.repeat(3 - lv)}</span><div><button type="button" class="btn sm" id="rn-rs-${id}" data-act="rnResearch" data-arg="${id}" ${G.researched || lv >= 3 || G.cash < rc ? 'disabled' : ''}>${lv >= 3 ? '최고' : '연구 ' + won(rc)}</button></div></td>
       <td>${id === 'gimbap' ? '' : `<button type="button" class="btn sm ghost" id="rn-rm-${id}" data-act="rnDrop" data-arg="${id}">빼기</button>`}</td></tr>`;
   }).join('');
@@ -5976,7 +6114,7 @@ function tabMenu(G) {
   return `<div class="stack">
     <div class="card"><h3>재료 등급</h3><div class="opts">${Object.keys(E.GRADE).map(g => `<button type="button" class="opt ${G.grade === g ? 'sel' : ''}" id="rn-gr-${g}" data-act="rnGrade" data-arg="${g}"><span class="t">${E.GRADE[g].name}</span><span class="d">${E.GRADE[g].desc}</span></button>`).join('')}</div></div>
     <div class="card"><h3>현재 메뉴 ${ids.length}개</h3>
-      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>메뉴</th><th>판매가 (100원씩)</th><th class="r">원가율</th><th class="r">지난달</th><th>레시피</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="tbl-wrap"><table class="tbl rn-mt"><thead><tr><th>메뉴</th><th>판매가 (100원씩)</th><th class="r">원가율</th><th class="r">지난달</th><th>레시피</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
       ${est ? `<p class="tiny muted" style="margin-top:8px">메뉴 1개당 월 7만원 · 주방 속도 −${pct(est.kitchenSlow)}</p>` : ''}</div>
     <div class="card"><h3>메뉴 추가</h3>${addable || '<p class="muted small">추가할 수 있는 메뉴가 없습니다.</p>'}</div></div>`;
 }
@@ -6039,7 +6177,7 @@ function tabFin(G) {
   const fixedAll = est ? est.fixed + est.loanPay + est.living : 0;
   const loans = G.loans.map((l, i) => {
     const part = Math.min(M5, Math.ceil(l.principal)), full = Math.ceil(l.principal);
-    return `<tr><td>${esc(l.name)}</td><td class="r num">${won(l.principal)}</td><td class="r num">${pct(l.rate, 1)}</td><td class="r num">${l.pay ? won(l.pay) : '-'}</td><td class="r num">${l.left ? l.left + '개월' : '-'}</td>
+    return `<tr><td><b>${esc(l.name)}</b></td><td class="r num" data-k="잔액">${won(l.principal)}</td><td class="r num" data-k="금리">${pct(l.rate, 1)}</td><td class="r num" data-k="월 상환">${l.pay ? won(l.pay) : '-'}</td><td class="r num" data-k="남은 기간">${l.left ? l.left + '개월' : '-'}</td>
       <td class="nowrap"><button type="button" class="btn sm" id="rn-rp-${i}" data-act="rnRepay" data-arg="${i}|part" ${G.cash < part ? 'disabled' : ''}>${won(part)} 갚기</button> <button type="button" class="btn sm" id="rn-rf-${i}" data-act="rnRepay" data-arg="${i}|full" ${G.cash < full ? 'disabled' : ''}>전액 갚기</button></td></tr>`;
   }).join('');
   const borrow = ['bank', 'second', 'family'].map(k => {
@@ -6051,7 +6189,7 @@ function tabFin(G) {
     <div class="card"><h3>통장 잔액 ${won(G.cash)}</h3>
       ${est ? `<div class="rn-kvs">${kv('월 고정비', won(est.fixed))}${kv('대출 상환', won(est.loanPay))}${kv('생활비', won(est.living))}</div>
       <p class="small sub" style="margin-top:8px">매달 고정 지출 <b>${won(fixedAll)}</b> · 본전 월매출 <b>${won(est.bepAll)}</b></p>` : ''}</div>
-    <div class="card"><h3>갚을 돈 ${won(debt)}</h3>${G.loans.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>대출</th><th class="r">잔액</th><th class="r">금리</th><th class="r">월 상환</th><th class="r">남은 기간</th><th></th></tr></thead><tbody>${loans}</tbody></table></div>` : '<p class="muted small">갚을 대출이 없습니다.</p>'}</div>
+    <div class="card"><h3>갚을 돈 ${won(debt)}</h3>${G.loans.length ? `<div class="tbl-wrap"><table class="tbl rn-lt"><thead><tr><th>대출</th><th class="r">잔액</th><th class="r">금리</th><th class="r">월 상환</th><th class="r">남은 기간</th><th></th></tr></thead><tbody>${loans}</tbody></table></div>` : '<p class="muted small">갚을 대출이 없습니다.</p>'}</div>
     ${(G.subs || []).length ? `<div class="card"><h3>약정</h3>${G.subs.map(x => `<div class="rn-kv"><span>${esc(x.name)} <span class="tiny muted">${Math.max(0, x.until - G.month)}개월 남음</span></span><span class="num">월 ${won(x.amt)}</span></div>`).join('')}</div>` : ''}
     <div class="card"><h3>돈 빌리기</h3>${borrow}</div></div>`;
 }
@@ -6068,23 +6206,29 @@ function tabExit(G) {
       <div style="margin-top:10px"><button type="button" class="btn danger" id="rn-close" data-act="rnClose">폐업하기</button></div></div></div>`;
 }
 
+const secOf = () => (SECS.some(s => s[0] === UI.state.rnSec) ? UI.state.rnSec : 'today');
 const TAB_FN = { menu: tabMenu, staff: tabStaff, ops: tabOps, promo: tabPromo, fin: tabFin, exit: tabExit };
 function rightColumn(G) {
   const tab = TAB_FN[UI.state.tab] ? UI.state.tab : 'menu';
   return `<div class="stack"><div class="stack tight"><p class="small sub">바꾼 내용은 다음 달부터 적용됩니다.</p>
-    <div class="tabs" role="tablist">${TABS.map(t => `<button type="button" class="tab ${tab === t[0] ? 'on' : ''}" role="tab" id="rn-tab-${t[0]}" data-act="rnTab" data-arg="${t[0]}">${t[1]}</button>`).join('')}</div></div>
+    <div class="tabs rn-tabs" role="tablist">${TABS.map(t => `<button type="button" class="tab ${tab === t[0] ? 'on' : ''}" role="tab" id="rn-tab-${t[0]}" data-act="rnTab" data-arg="${t[0]}">${t[1]}</button>`).join('')}</div></div>
     ${TAB_FN[tab](G)}</div>`;
 }
 
 function actionBar(G) {
   const st = UI.state, playing = !!st.rnPlay, sp = SPEED_MS[st.rnSpeed] ? +st.rnSpeed : 1;
   const label = playing ? '일시정지' : (G.month === 0 && !clock.R ? '영업 시작' : '영업 계속');
+  const sec = secOf(), newRep = !!G.last && sec !== 'report' && st.rnSeenRep !== G.last.m;
+  if (G.last && sec === 'report') st.rnSeenRep = G.last.m;
   return `<div class="rn-bar"><div class="rn-bar-in">
     <button type="button" class="btn ${playing ? 'dark' : 'primary'} lg rn-go" id="rn-play" data-act="rnPlay">${label}</button>
-    <div class="rn-speed" role="group" aria-label="시간 속도">${SPEEDS.map(x => `<button type="button" class="btn sm ${sp === x ? 'dark' : ''}" id="rn-sp${String(x).replace('.', '_')}" data-act="rnSpeed" data-arg="${x}" aria-pressed="${sp === x}">${x}배속</button>`).join('')}</div>
+    <button type="button" class="btn rn-m rn-spc" id="rn-spc" data-act="rnSpeedCycle" aria-label="시간 속도 바꾸기">${sp}배속</button>
+    <button type="button" class="btn rn-m rn-moreb" id="rn-more" data-act="rnMore" aria-expanded="${!!st.rnMore}" aria-label="더 보기">⋯</button>
+    <div class="rn-extra ${st.rnMore ? 'open' : ''}"><div class="rn-speed" role="group" aria-label="시간 속도">${SPEEDS.map(x => `<button type="button" class="btn sm ${sp === x ? 'dark' : ''}" id="rn-sp${String(x).replace('.', '_')}" data-act="rnSpeed" data-arg="${x}" aria-pressed="${sp === x}">${x}배속</button>`).join('')}</div>
     <button type="button" class="btn sm" id="rn-skip" data-act="rnNext">이번 달 건너뛰기</button>
     ${sw('rn-mstop', 'rnMonthStop', !!st.rnMonthStop, '결산 때마다 멈춤')}
-    <button type="button" class="btn sm ghost" id="rn-help" data-act="rnHelp">도움말</button></div></div>`;
+    <button type="button" class="btn sm ghost" id="rn-help" data-act="rnHelp">도움말</button></div></div>
+    <nav class="rn-nav" aria-label="화면 구역">${SECS.map(s => `<button type="button" class="${sec === s[0] ? 'on' : ''}" id="rn-sec-${s[0]}" data-act="rnSec" data-arg="${s[0]}" ${sec === s[0] ? 'aria-current="page"' : ''}>${s[1]}${s[0] === 'report' && newRep ? '<i class="rn-dot" aria-label="새 결산"></i>' : ''}</button>`).join('')}</nav></div>`;
 }
 
 UI.views.run = {
@@ -6098,12 +6242,12 @@ UI.views.run = {
     }
     return withView(G, () => {
       const R = G.last;
-      const left = [sceneCard(), liveCard(G)];
-      if (!R) left.push(openingCard(G));
-      else left.push(reportCard(G, R), funnelCard(R), receiptCard(R), mixCard(G, R));
-      if (UI.guestsCard) left.push(UI.guestsCard(G));
-      left.push(chartCard(G), logCard(G));
-      return topStrip(G) + `<div class="wrap rn-wrap"><div class="grid2"><div class="stack">${left.join('')}</div>${rightColumn(G)}</div></div>` + actionBar(G);
+      const S = (k, html) => (html ? `<div class="rn-sec" data-sec="${k}">${html}</div>` : '');
+      const left = [S('today', sceneCard() + liveCard(G) + (R ? '' : openingCard(G)))];
+      if (R) left.push(S('report', reportCard(G, R) + funnelCard(R) + receiptCard(R) + mixCard(G, R)));
+      if (UI.guestsCard) left.push(S('today', UI.guestsCard(G)));
+      left.push(S('report', chartCard(G)), S('news', logCard(G)));
+      return topStrip(G) + `<div class="wrap rn-wrap" data-sec="${secOf()}"><div class="grid2"><div class="stack">${left.join('')}</div>${S('manage', rightColumn(G))}</div></div>` + actionBar(G);
     });
   },
   mount() { syncScene(); if (UI.state.rnPlay && !clock.timer && !clock.busy) kick(); }
@@ -6279,6 +6423,9 @@ A.rnPlay = () => {
 };
 A.rnSpeed = x => { UI.state.rnSpeed = SPEED_MS[+x] ? +x : 1; if (UI.state.rnPlay) kick(); };
 A.rnMonthStop = v => { UI.state.rnMonthStop = !!v; };
+A.rnSpeedCycle = () => { const i = SPEEDS.indexOf(SPEED_MS[UI.state.rnSpeed] ? +UI.state.rnSpeed : 1); return A.rnSpeed(SPEEDS[(i + 1) % SPEEDS.length]); };
+A.rnMore = () => { UI.state.rnMore = !UI.state.rnMore; };
+A.rnSec = s => { UI.state.rnSec = s; UI.state.rnMore = false; if (UI.hasDOM) setTimeout(() => window.scrollTo(0, 0), 0); };
 A.rnScene = () => { UI.state.rnScene = !UI.state.rnScene; };
 /* 이번 달 건너뛰기: 남은 날을 한 번에 보낸다(사건 창은 그대로 뜬다) */
 A.rnNext = async () => {
