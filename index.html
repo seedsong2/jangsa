@@ -298,6 +298,7 @@ input[type="range"] { width: 100%; accent-color: var(--kim); }
 .mt-row:hover .mt-nmb { text-decoration-color: var(--ink2); }
 .mt-peekbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 0; }
 @media (max-width: 720px) { .mt-nmb { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: bottom; } .mt-actions .btn { flex: 1 1 auto; } }
+.mt-peekbar { justify-content: flex-start; } .mt-peekinfo { margin-left: auto; }
 
 /* 장사의 신 — 창업 준비 화면 스타일 (지도 전용 토큰 포함) */
 :root {
@@ -5376,33 +5377,71 @@ UI.views.peek = {
     const P = UI.state.peek;
     if (!P) return endMissing();
     const r = P.row, kind = UI.END_KO[r.type];
-    const bar = `<div class="wrap mt-peekbar"><button class="btn" id="mt-back" data-act="mtBack">‹ 돌아가기</button><span class="small muted">리더보드 <b>${UI.int(P.rank)}위</b> · 도전 ${UI.int(r.plays)}회 중 최고 기록</span></div>`;
+    const bar = `<div class="wrap mt-peekbar"><button class="btn" id="mt-back" data-act="mtBack">‹ 돌아가기</button>${linkOf(r.id) ? '<button class="btn" id="mt-link" data-act="mtLink">링크 복사</button>' : ''}<span class="small muted mt-peekinfo">리더보드 <b>${UI.int(P.rank)}위</b> · 도전 ${UI.int(r.plays)}회 중 최고 기록</span></div>`;
     if (P.loading) return bar + `<div class="wrap"><div class="card"><p class="sub">불러오는 중…</p></div></div>`;
     if (!P.G) return bar + `<div class="wrap"><div class="card stack tight"><h3>${UI.esc(r.name)} 사장님</h3><p class="mt-score num ${toneOf(r.best)}">${UI.signed(r.best)}</p><p class="sub">${kind ? UI.esc(kind) + ' · ' : ''}${UI.int(r.months)}개월 · ${UI.esc(r.loc || '-')}</p><p class="small muted">자세한 결과가 저장되지 않은 기록입니다.</p></div></div>`;
     return bar + endHTML(P.G, true);
   }
 };
-UI.actions.mtView = function (id) {
+UI.actions.mtView = function (id, el, noPush) {
   const LB = LBX(), rows = LB.rows || [], i = rows.findIndex(r => r.id === id);
   if (i < 0) return false;
   const from = UI.state.view === 'peek' ? (UI.state.peek || {}).from : UI.state.view;
   const P = UI.state.peek = { row: Object.assign({}, rows[i]), rank: i + 1, from, loading: true, G: null };
   UI.state.view = 'peek';   // 저장하지 않는다(새로 고치면 타이틀로)
+  if (noPush !== true) setAddr(id, true);
   const done = s => { if (UI.state.peek !== P) return; P.loading = false; P.G = gOf(s); UI.render(); };
   let p; try { p = LB.detail ? LB.detail(id) : null; } catch (e) { p = null; }
   Promise.resolve(p).then(done, () => done(null));
 };
-UI.actions.mtBack = function () {
+UI.actions.mtBack = function (a, el, noPush) {
   const f = (UI.state.peek || {}).from; UI.state.peek = null;
+  if (noPush !== true) setAddr(null);
   UI.state.view = f === 'end' && UI.G && UI.G.result ? 'end' : 'title';
 };
 /* 공유 주소. 이번 판이 내 최고 기록이고 공개 리더보드에 올랐으면 그 결과로 바로 가는 주소 */
 const SITE = 'https://seedsong2.github.io/jangsa/';
+const TAG = /^[0-9a-f]{6,24}$/;
+const onWeb = () => UI.hasDOM && typeof location !== 'undefined' && /^https?:$/.test(location.protocol);
+function siteBase() {
+  return LBX().remote && onWeb() && !/^(localhost|127[.]|[[]::1[]])/.test(location.host) ? location.origin + location.pathname : SITE;
+}
+/* 그 기록으로 바로 가는 주소. 공개 리더보드의 기록일 때만 있다 */
+function linkOf(id) { return LBX().remote && TAG.test(String(id)) ? siteBase() + '?r=' + id : ''; }
+UI.resultLink = linkOf;
+/* 주소창을 보고 있는 결과에 맞춘다. 누를 때는 기록을 쌓아 뒤로 가기로 돌아오게 한다 */
+function setAddr(id, push) {
+  if (!LBX().remote || !onWeb() || typeof history === 'undefined' || !history.pushState) return;
+  try {
+    const cur = (/[?&]r=([0-9a-f]{6,24})(?:&|$)/.exec(location.search || '') || [])[1] || null;
+    if (id && TAG.test(String(id))) {
+      if (cur === id) return;
+      history[push && !cur ? 'pushState' : 'replaceState']({ jsPeek: id }, '', location.pathname + '?r=' + id);
+    } else if (cur) {
+      if (history.state && history.state.jsPeek) history.back(); else history.replaceState(null, '', location.pathname);
+    }
+  } catch (e) { /* 주소를 못 바꿔도 화면은 그대로 쓴다 */ }
+}
+function onPop() {
+  const m = /[?&]r=([0-9a-f]{6,24})(?:&|$)/.exec(location.search || '');
+  if (m) { if (!(UI.state.view === 'peek' && UI.state.peek && UI.state.peek.row.id === m[1]) && UI.actions.mtView(m[1], null, true) !== false) UI.render(); }
+  else if (UI.state.view === 'peek') { UI.actions.mtBack(null, null, true); UI.render(); }
+}
+if (UI.hasDOM && typeof addEventListener === 'function') addEventListener('popstate', onPop);
 UI.shareURL = function () {
   const LB = LBX(), G = UI.G, mine = (LB.rows || []).find(r => r.me);
-  let base = SITE;
-  if (LB.remote && UI.hasDOM && /^https?:$/.test(location.protocol) && !/^(localhost|127[.]|[[]::1[\]])/.test(location.host)) base = location.origin + location.pathname;
-  return LB.remote && LB.status === 'shared' && mine && /^[0-9a-f]{6,24}$/.test(mine.id) && G && G.result && fin(G.result.score) >= mine.best ? base + '?r=' + mine.id : base;
+  return LB.status === 'shared' && mine && G && G.result && fin(G.result.score) >= mine.best && linkOf(mine.id) || siteBase();
+};
+function copyText(text, okMsg, title) {
+  const fallback = () => UI.modal({ title, body: `<textarea class="input" id="mtCopyBox" readonly rows="5" style="width:100%">${UI.esc(text)}</textarea>`, buttons: [{ label: '닫기', cls: 'primary' }], onOpen: el => { const t = el.querySelector('#mtCopyBox'); if (t) { t.focus(); t.select(); } } });
+  let p;
+  try { p = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text) : Promise.reject(new Error('no clipboard')); } catch (e) { p = Promise.reject(e); }
+  return Promise.resolve(p).then(() => { UI.toast(okMsg, 'good'); return false; }, () => fallback().then(() => false));
+}
+UI.actions.mtLink = function () {
+  const P = UI.state.peek, url = P ? linkOf(P.row.id) : '';
+  if (!url || !UI.hasDOM) return false;
+  return copyText(url, '링크를 복사했습니다.', '링크 복사');
 };
 /* ?r=<꼬리표> 로 들어오면 순위표가 뜨는 대로 그 결과를 연다(한 번만) */
 let deepDone = false;
@@ -5423,10 +5462,7 @@ UI.actions.mtCopy = function () {
     + `\n예금 이자보다 ${UI.signed(C.score - C.bank)}` + (C.worked > 0 ? ` · 최저임금보다 ${UI.signed(C.kept - C.minPay)} (시급 ${UI.price(C.hourly)})` : '')
     + `\n${C.marks.map(t => `${t[0]} ${t[1]}${t[2]}`).join(' · ')}`;
   if (!UI.hasDOM) return false;
-  const fallback = () => UI.modal({ title: '결과 복사', body: `<textarea class="input" id="mtCopyBox" readonly rows="5" style="width:100%">${UI.esc(text)}</textarea>`, buttons: [{ label: '닫기', cls: 'primary' }], onOpen: el => { const t = el.querySelector('#mtCopyBox'); if (t) { t.focus(); t.select(); } } });
-  let p;
-  try { p = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text) : Promise.reject(new Error('no clipboard')); } catch (e) { p = Promise.reject(e); }
-  return Promise.resolve(p).then(() => { UI.toast('결과를 복사했습니다.', 'good'); return false; }, () => fallback().then(() => false));
+  return copyText(text, '결과를 복사했습니다.', '결과 복사');
 };
 
 /* Enter 로 시작 */
