@@ -464,7 +464,6 @@ input[type="range"] { width: 100%; accent-color: var(--kim); }
 
 /* ───────── 2차: 상가 아코디언·정렬·선택지 가로 칸 ───────── */
 .su-loc-d { display: none; }
-.su-after { display: flex; flex-wrap: wrap; gap: 8px; }
 .su-sort { display: flex; gap: 4px; margin-bottom: 8px; }
 .su-sortb { padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink2); font-size: .84rem; font-weight: 600; cursor: pointer; }
 .su-sortb.on { background: var(--kim); border-color: var(--kim); color: var(--kim-ink); }
@@ -476,7 +475,6 @@ input[type="range"] { width: 100%; accent-color: var(--kim); }
   #app[data-view="setup"] .su-loc tr.su-loc-d { display: block; min-height: 0; padding: 0; background: var(--surface2); }
   #app[data-view="setup"] .su-loc tr.su-loc-d td { display: block; grid-column: auto; grid-row: auto; font-weight: 400; font-size: inherit; color: inherit; white-space: normal; padding: 8px 4px; background: transparent; }
   #app[data-view="setup"] .su-loc-d .su-detail { border: 0; background: transparent; padding: 4px 0; }
-  #app[data-view="setup"] .su-after .btn { flex: 1 1 100%; min-height: 44px; }
   #app[data-view="setup"] .su-detail > .btn.block { min-height: 44px; }
 
   /* 이동줄 가운데: 두 칸 */
@@ -5526,9 +5524,7 @@ function locDetail(G, L, inRow) {
       <div><span class="k">신규 경쟁 위험</span><span>${riskLabel(L.newComp)}</span></div>
       <div class="wide"><span class="k">현재 경쟁 가게</span><span>${esc(compText(L))}</span></div>
     </div>
-    ${chosen
-      ? `<div class="su-after"><button class="btn primary"${idA('su-quick')} data-act="suQuick">기본 설정으로 최종 확인</button><button class="btn"${idA('su-manual')} data-act="suManual">하나씩 정하기</button></div>`
-      : `<button class="btn primary block" data-act="suChoose" data-arg="${L.id}"${idA('su-choose')}>이 상가로 계약</button>`}
+    ${chosen ? '' : `<button class="btn primary block" data-act="suChoose" data-arg="${L.id}"${idA('su-choose')}>이 상가로 계약</button>`}
   </div>`;
 }
 
@@ -5559,8 +5555,9 @@ function locTable(G, sel) {
     <thead><tr><th>번호</th><th>이름</th><th class="r">평수</th><th class="r">월세</th><th class="r">권리금</th><th>주 고객</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 
+const curSel = G => UI.state.suShut ? null : UI.state.selLoc && E.LOC_BY[UI.state.selLoc] ? UI.state.selLoc : (G.loc ? G.loc.id : null);
 function stepLoc(G) {
-  const sel = UI.state.selLoc && E.LOC_BY[UI.state.selLoc] ? UI.state.selLoc : (G.loc ? G.loc.id : null);
+  const sel = curSel(G);
   const L = sel ? E.LOC_BY[sel] : null;
   return `<div class="stack">
     ${head('입지 고르기')}
@@ -5827,6 +5824,10 @@ UI.inputs.suLoanLive = (v, el) => {
 
 UI.actions.suPreview = (id, el) => {
   if (!E.LOC_BY[id]) return;
+  // 모바일 목록에서 펼쳐진 줄을 다시 누르면 접는다
+  const inList = el && el.closest && el.closest('.su-loc'), mob = !UI.hasDOM || (window.matchMedia && window.matchMedia('(max-width: 720px)').matches);
+  if (inList && mob && curSel(UI.G) === id) { UI.state.suShut = true; return; }
+  UI.state.suShut = false;
   UI.state.selLoc = id;
   // 지도 핀으로 고른 경우 모바일에서는 그 줄이 보이게 스크롤(다시 그린 뒤)
   if (UI.hasDOM && el && el.closest && el.closest('.su-pin') && window.matchMedia && window.matchMedia('(max-width: 720px)').matches) {
@@ -5834,10 +5835,8 @@ UI.actions.suPreview = (id, el) => {
   }
 };
 UI.actions.suSort = k => { UI.state.suSort = SORTS.some(s => s[0] === k) && UI.state.suSort !== k ? k : ''; };   // 같은 버튼을 다시 누르면 번호순
-UI.actions.suQuick = () => { goStep(LAST); };    // 계약 뒤 기본값 그대로 최종 확인으로
-UI.actions.suManual = () => { goStep(1); };      // 하나씩 정하기: 가게 단계로
 UI.actions.suChoose = id => {
-  if (E.chooseLoc(UI.G, id)) { UI.state.selLoc = id; UI.toast(E.LOC_BY[id].name + ' — 계약했습니다.', 'good'); }
+  if (E.chooseLoc(UI.G, id)) { UI.state.selLoc = id; UI.state.suShut = false; UI.toast(E.LOC_BY[id].name + ' — 계약했습니다.', 'good'); }
 };
 UI.actions.suInterior = k => { if (E.INTERIOR[k]) UI.G.interior = k; };
 UI.actions.suEquip = k => { if (E.EQUIP[k]) UI.G.equip = k; };
